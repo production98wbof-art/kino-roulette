@@ -1,0 +1,1886 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>КИНО КАДР — Угадай фильм по кадру (CineIQ)</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Montserrat', 'sans-serif'] },
+                    colors: {
+                        bg: 'var(--bg)',
+                        surface: 'var(--surface)',
+                        surfaceHover: 'var(--surface-hover)',
+                        border: 'var(--border)',
+                        accent: '#D9381E',
+                        accentHover: '#b82d16',
+                        textPrimary: 'var(--text-primary)',
+                        textSecondary: 'var(--text-secondary)',
+                        textMuted: 'var(--text-muted)',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        :root {
+            --bg: #151515;
+            --surface: #1e1e1e;
+            --surface-hover: #282828;
+            --border: #2e2e2e;
+            --text-primary: #F5F5F5;
+            --text-secondary: #A0A0A0;
+            --text-muted: #666666;
+            --scroll-thumb: #2e2e2e;
+        }
+        html[data-theme="light"] {
+            --bg: #F5F5F5;
+            --surface: #FFFFFF;
+            --surface-hover: #EBEBEB;
+            --border: #DCDCDC;
+            --text-primary: #151515;
+            --text-secondary: #5A5A5A;
+            --text-muted: #888888;
+            --scroll-thumb: #CCCCCC;
+        }
+        * { box-sizing: border-box; }
+        body {
+            background: var(--bg);
+            color: var(--text-primary);
+            font-family: 'Montserrat', sans-serif;
+            margin: 0;
+            transition: background-color 0.2s ease, color 0.2s ease;
+        }
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: var(--bg); }
+        ::-webkit-scrollbar-thumb { background: var(--scroll-thumb); }
+        ::-webkit-scrollbar-thumb:hover { background: #D9381E; }
+
+        .option-btn.correct {
+            border-color: #22c55e !important;
+            background: rgba(34, 197, 94, 0.14) !important;
+        }
+        .option-btn.wrong {
+            border-color: #ef4444 !important;
+            background: rgba(239, 68, 68, 0.14) !important;
+        }
+        .option-btn.near-miss {
+            border-color: #f59e0b !important;
+            background: rgba(245, 158, 11, 0.12) !important;
+        }
+        .option-btn.dimmed { opacity: 0.45; }
+
+        .holiday-switch {
+            position: relative;
+            display: inline-flex;
+            align-items: center;
+            width: 34px;
+            height: 20px;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            cursor: pointer;
+            transition: background-color 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+            flex-shrink: 0;
+        }
+        .holiday-switch::after {
+            content: '';
+            position: absolute;
+            top: 2px;
+            left: 2px;
+            width: 14px;
+            height: 14px;
+            background: var(--text-secondary);
+            transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1), background-color 0.25s ease, box-shadow 0.25s ease;
+        }
+        .holiday-switch[aria-pressed="true"] {
+            background: #1b3022;
+            border-color: #d4af37;
+            box-shadow: 0 0 10px rgba(212, 175, 55, 0.28);
+        }
+        .holiday-switch[aria-pressed="true"]::after {
+            transform: translateX(14px);
+            background: #ffd97d;
+            box-shadow: 0 0 6px rgba(255, 217, 125, 0.9);
+        }
+
+        #holidayGarland {
+            position: absolute;
+            left: 0;
+            right: 0;
+            top: 100%;
+            height: 36px;
+            pointer-events: none;
+            overflow: visible;
+            opacity: 0;
+            transform: translateY(-6px);
+            transition: opacity 0.6s ease, transform 0.6s ease;
+            z-index: 25;
+        }
+        #holidayGarland.is-active {
+            opacity: 1;
+            transform: translateY(0);
+        }
+        @keyframes bulbTwinkle {
+            0%, 100% { opacity: 0.95; filter: brightness(1.05); }
+            50% { opacity: 0.48; filter: brightness(0.72); }
+        }
+        .garland-bulb {
+            transform-box: fill-box;
+            transform-origin: center top;
+            animation-name: bulbTwinkle;
+            animation-timing-function: ease-in-out;
+            animation-iteration-count: infinite;
+        }
+
+        #snowCanvas {
+            position: fixed;
+            inset: 0;
+            width: 100vw;
+            height: 100vh;
+            pointer-events: none;
+            z-index: 1;
+            opacity: 0;
+            transition: opacity 0.8s ease;
+        }
+        #snowCanvas.is-active { opacity: 1; }
+
+        header { position: sticky; top: 0; z-index: 30; }
+        main { position: relative; z-index: 2; }
+
+        input[type="range"].audio-seek {
+            accent-color: #D9381E;
+            cursor: pointer;
+        }
+        input[type="range"].audio-seek:disabled {
+            opacity: 0.35;
+            cursor: not-allowed;
+        }
+
+        .rating-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.45rem;
+            padding: 0.5rem 0.7rem;
+            font-size: 12px;
+            font-weight: 700;
+            letter-spacing: 0.04em;
+            line-height: 1.1;
+            border-width: 1px;
+            border-style: solid;
+            transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.12s ease, opacity 0.2s ease, filter 0.2s ease;
+            text-decoration: none;
+            white-space: nowrap;
+        }
+        .rating-btn:hover { transform: translateY(-1px); }
+        .rating-btn.is-locked,
+        .rating-btn.is-locked:hover {
+            pointer-events: none;
+            cursor: default;
+            opacity: 0.92;
+            transform: none;
+        }
+        .rating-kp { color: #FF6600; border-color: rgba(255, 102, 0, 0.45); background: rgba(255, 102, 0, 0.08); }
+        .rating-kp:hover { background: rgba(255, 102, 0, 0.18); border-color: #FF6600; }
+        .rating-imdb { color: #F5C518; border-color: rgba(245, 197, 24, 0.45); background: rgba(245, 197, 24, 0.08); }
+        html[data-theme="light"] .rating-imdb { color: #B08B00; border-color: rgba(201, 160, 0, 0.55); background: rgba(245, 197, 24, 0.16); }
+        .rating-imdb:hover { background: rgba(245, 197, 24, 0.22); border-color: #F5C518; }
+        .rating-rt { color: #FA320A; border-color: rgba(250, 50, 10, 0.45); background: rgba(250, 50, 10, 0.08); }
+        .rating-rt:hover { background: rgba(250, 50, 10, 0.18); border-color: #FA320A; }
+
+        .timer-pill.is-warning { border-color: #f59e0b !important; color: #f59e0b !important; background: rgba(245, 158, 11, 0.12) !important; }
+        .timer-pill.is-danger { border-color: #ef4444 !important; color: #ef4444 !important; background: rgba(239, 68, 68, 0.14) !important; }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+    <canvas id="snowCanvas" aria-hidden="true"></canvas>
+
+    <header class="border-b border-border bg-bg/95 backdrop-blur sticky top-0 z-30 relative">
+        <button type="button" id="holidayToggleBtn"
+                class="holiday-switch absolute left-2 sm:left-3 top-1/2 -translate-y-1/2 z-40"
+                aria-pressed="false"
+                title="Новогодний режим: гирлянда и снег">
+        </button>
+
+        <div class="max-w-7xl mx-auto pl-12 sm:pl-14 pr-4 sm:px-6 lg:px-8 py-4 flex flex-wrap items-center justify-between gap-4">
+            <div>
+                <h1 id="appTitle" class="text-lg sm:text-xl font-extrabold tracking-widest uppercase leading-none text-textPrimary">КИНО КАДР</h1>
+                <p class="text-[11px] text-textSecondary tracking-wider uppercase mt-1">
+                    <span id="progressLabel">Кадр 0 из 0</span> · <span id="scoreLabel">Счёт</span>: <span id="scoreValue" class="text-textPrimary font-semibold">0</span>
+                </p>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+                <label class="px-3 py-2 bg-surface hover:bg-surfaceHover border border-border text-xs font-semibold uppercase tracking-wider cursor-pointer">
+                    <span id="loadJsonLabel">Загрузить JSON</span>
+                    <input type="file" id="jsonFileInput" accept=".json,application/json" class="hidden" />
+                </label>
+                <label class="px-3 py-2 bg-surface hover:bg-surfaceHover border border-border text-xs font-semibold uppercase tracking-wider cursor-pointer">
+                    <span id="folderLabel">Папка stills</span>
+                    <input type="file" id="folderInput" webkitdirectory multiple accept="image/*" class="hidden" />
+                </label>
+                <button type="button" id="shuffleBtn" class="px-5 sm:px-6 py-2 bg-accent hover:bg-accentHover text-white text-xs sm:text-sm font-bold uppercase tracking-widest cursor-pointer">
+                    Новый раунд
+                </button>
+                <button type="button" id="resetBtn" class="px-3 py-2 bg-surface hover:bg-surfaceHover border border-border text-xs font-semibold uppercase tracking-wider cursor-pointer">
+                    Сброс
+                </button>
+
+                <button type="button" id="themeToggleBtn"
+                        class="px-2.5 py-2 bg-surface hover:bg-surfaceHover border border-border text-textPrimary transition-colors cursor-pointer flex items-center justify-center"
+                        title="Сменить тему">
+                    <svg id="iconSun" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="square" stroke-linejoin="miter" stroke-width="2" d="M12 3v2m0 14v2m9-9h-2M5 12H3m15.364-6.364l-1.414 1.414M7.05 16.95l-1.414 1.414m12.728 0l-1.414-1.414M7.05 7.05L5.636 5.636M16 12a4 4 0 11-8 0 4 4 0 018 0z"/>
+                    </svg>
+                    <svg id="iconMoon" class="w-4 h-4 hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="square" stroke-linejoin="miter" stroke-width="2" d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/>
+                    </svg>
+                </button>
+
+                <div class="relative" id="langDropdownWrap">
+                    <button type="button" id="langToggleBtn"
+                            class="px-3 py-2 bg-surface hover:bg-surfaceHover border border-border text-textPrimary text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer flex items-center gap-1.5"
+                            aria-haspopup="true" aria-expanded="false">
+                        <span id="currentLangCode">RU</span>
+                        <svg class="w-3.5 h-3.5 text-textSecondary" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="square" stroke-linejoin="miter" stroke-width="2" d="M6 9l6 6 6-6"/>
+                        </svg>
+                    </button>
+                    <div id="langMenu" class="hidden absolute right-0 mt-1.5 w-36 bg-surface border border-border shadow-xl z-50 flex flex-col">
+                        <button type="button" data-lang="ru" class="lang-option px-4 py-2.5 text-left text-xs font-semibold uppercase tracking-wider text-textPrimary hover:bg-surfaceHover transition-colors cursor-pointer">Русский</button>
+                        <button type="button" data-lang="uk" class="lang-option px-4 py-2.5 text-left text-xs font-semibold uppercase tracking-wider text-textPrimary hover:bg-surfaceHover transition-colors cursor-pointer border-t border-border">Українська</button>
+                        <button type="button" data-lang="en" class="lang-option px-4 py-2.5 text-left text-xs font-semibold uppercase tracking-wider text-textPrimary hover:bg-surfaceHover transition-colors cursor-pointer border-t border-border">English</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="holidayGarland" aria-hidden="true"></div>
+    </header>
+
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+        <div class="mb-4 flex flex-wrap items-center justify-between gap-3 bg-surface border border-border px-4 py-3">
+            <div class="flex flex-wrap items-center gap-2" id="difficultyBar">
+                <span id="difficultyLabel" class="text-[11px] font-bold uppercase tracking-wider text-textSecondary mr-1">Уровень:</span>
+                <button type="button" data-diff="beginner" class="diff-btn px-3 py-1.5 text-xs font-semibold uppercase tracking-wider border border-border bg-bg hover:bg-surfaceHover cursor-pointer">Начальный</button>
+                <button type="button" data-diff="advanced" class="diff-btn px-3 py-1.5 text-xs font-semibold uppercase tracking-wider border border-border bg-bg hover:bg-surfaceHover cursor-pointer">Продвинутый</button>
+                <button type="button" data-diff="cinephile" class="diff-btn px-3 py-1.5 text-xs font-semibold uppercase tracking-wider border border-border bg-bg hover:bg-surfaceHover cursor-pointer">Синефил</button>
+
+                <button type="button" id="timerToggleBtn"
+                        aria-pressed="false"
+                        title="Включить или выключить режим с таймером (5 минут на ответ, раунд начнётся заново)"
+                        class="px-3 py-1.5 text-xs font-semibold uppercase tracking-wider border border-border bg-bg hover:bg-surfaceHover text-textSecondary hover:text-textPrimary cursor-pointer transition-colors">
+                    Таймер
+                </button>
+
+                <div class="relative" id="genresDropdownWrap">
+                    <button type="button" id="genresToggleBtn"
+                            class="px-3 py-1.5 text-xs font-semibold uppercase tracking-wider border border-border bg-bg hover:bg-surfaceHover text-textPrimary cursor-pointer flex items-center gap-2"
+                            aria-haspopup="true" aria-expanded="false">
+                        <span id="genresBtnLabel">Жанры</span>
+                        <span id="genresCountBadge" class="text-[10px] font-bold text-textSecondary">0/0</span>
+                        <svg class="w-3.5 h-3.5 text-textSecondary" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="square" stroke-linejoin="miter" stroke-width="2" d="M6 9l6 6 6-6"/>
+                        </svg>
+                    </button>
+
+                    <div id="genresPopover" class="hidden absolute left-0 mt-2 w-72 sm:w-80 bg-surface border border-border shadow-2xl z-40 p-3">
+                        <div class="flex items-center justify-between gap-2 pb-2 mb-2 border-b border-border">
+                            <span id="genresPopoverTitle" class="text-[11px] font-bold uppercase tracking-wider text-textSecondary">Жанры в раунде</span>
+                            <div class="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider">
+                                <button type="button" id="genresSelectAllBtn" class="text-accent hover:underline cursor-pointer">Все</button>
+                                <span class="text-border">|</span>
+                                <button type="button" id="genresClearBtn" class="text-textSecondary hover:text-textPrimary cursor-pointer">Снять</button>
+                            </div>
+                        </div>
+                        <div id="genresList" class="max-h-60 overflow-y-auto space-y-1 pr-1"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-3 text-[11px] text-textSecondary uppercase tracking-wider">
+                <span id="profileSummary">Профиль: —</span>
+                <span id="poolInfo">В базе: 0 · Раунд: 0</span>
+            </div>
+        </div>
+
+        <div id="audioBar" class="mb-5 bg-surface border border-border px-4 py-2.5 flex flex-wrap items-center gap-3">
+            <label class="px-3 py-1.5 bg-bg hover:bg-surfaceHover border border-border text-xs font-semibold uppercase tracking-wider cursor-pointer shrink-0">
+                <span id="audioUploadLabel">Аудиофайл</span>
+                <input type="file" id="audioFileInput" accept="audio/*" class="hidden" />
+            </label>
+            <button type="button" id="audioPlayBtn" disabled
+                    class="px-3.5 py-1.5 bg-accent text-white text-xs font-bold uppercase tracking-wider shrink-0 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer">
+                Играть
+            </button>
+            <input type="range" id="audioSeekBar" min="0" max="100" step="0.1" value="0" disabled
+                   class="audio-seek flex-1 min-w-[140px]" aria-label="Полоса прокрутки аудио" />
+            <span id="audioTimeLabel" class="text-[11px] font-mono text-textSecondary shrink-0">00:00 / 00:00</span>
+            <label class="flex items-center gap-1.5 text-[11px] uppercase tracking-wider text-textSecondary shrink-0">
+                <span id="audioVolLabel">Громкость</span>
+                <input type="range" id="audioVolumeBar" min="0" max="1" step="0.01" value="1"
+                       class="audio-seek w-20 sm:w-24" aria-label="Громкость аудио" />
+                <span id="audioVolumeValue" class="font-mono text-textPrimary w-9 text-right">100%</span>
+            </label>
+
+            <audio id="audioPlayer" preload="metadata"></audio>
+        </div>
+
+        <div id="statusBanner" class="hidden mb-4 p-3 border border-border bg-surface text-xs text-textSecondary"></div>
+
+        <section id="quizCard" class="bg-surface border border-border p-4 sm:p-6">
+            <div class="relative w-full aspect-video bg-black border border-border overflow-hidden cursor-zoom-in group" id="frameWrap">
+                <img id="frameImg" src="" alt="Кадр из фильма" class="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.01]" />
+                <div id="frameFallback" class="hidden absolute inset-0 flex items-center justify-center text-textSecondary text-xs uppercase tracking-widest p-6 text-center">
+                    Изображение не найдено. Проверь путь в movies.json или выбери папку stills/.
+                </div>
+            </div>
+
+            <div id="ratingsStrip" class="mt-4 flex flex-wrap items-center gap-2">
+                <a id="ratingKpLink" href="#" target="_blank" rel="noopener noreferrer"
+                   class="rating-btn rating-kp is-locked" aria-disabled="true" tabindex="-1">
+                    <span id="ratingKp">Нет данных</span>
+                </a>
+                <a id="ratingImdbLink" href="#" target="_blank" rel="noopener noreferrer"
+                   class="rating-btn rating-imdb is-locked" aria-disabled="true" tabindex="-1">
+                    <span id="ratingImdb">Нет данных</span>
+                </a>
+                <a id="ratingRtLink" href="#" target="_blank" rel="noopener noreferrer"
+                   class="rating-btn rating-rt is-locked" aria-disabled="true" tabindex="-1">
+                    <span id="ratingRt">Нет данных</span>
+                </a>
+
+                <div id="timerDisplayBox" class="hidden timer-pill bg-bg border border-border px-3 py-2 text-xs font-mono font-bold tracking-wider text-textPrimary"
+                     title="Оставшееся время на ответ (5 минут)">
+                    <span class="text-[10px] font-sans uppercase tracking-wider text-textMuted mr-1.5">Таймер:</span>
+                    <span id="timerValue">05:00</span>
+                </div>
+
+                <div class="bg-bg border border-border px-3 py-2 text-xs ml-auto" title="Иерархическая ожидаемая вероятность узнавания E_i">
+                    <span class="text-[10px] uppercase tracking-wider text-textMuted mr-1.5">Eᵢ:</span>
+                    <span id="ratingProfile" class="font-bold text-accent">—</span>
+                </div>
+            </div>
+
+            <div id="optionsGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-4"></div>
+
+            <div id="feedbackRow" class="mt-5 pt-4 border-t border-border flex flex-wrap items-center justify-between gap-3">
+                <div id="feedbackText" class="text-xs text-textSecondary uppercase tracking-wider">
+                    Клавиши 1–4 для ответа, ← / → / Enter для перехода
+                </div>
+                <div class="flex items-center gap-2">
+                    <button type="button" id="prevBtn" class="px-4 py-2 bg-bg hover:bg-surfaceHover border border-border text-xs font-semibold uppercase tracking-wider cursor-pointer disabled:opacity-40">
+                        ← Назад
+                    </button>
+                    <button type="button" id="nextBtn" class="px-5 py-2 bg-accent hover:bg-accentHover text-white text-xs font-bold uppercase tracking-widest cursor-pointer">
+                        Далее →
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <section id="resultCard" class="hidden bg-surface border border-border p-6 sm:p-8 text-center">
+            <h2 id="resultHeading" class="text-2xl font-extrabold uppercase tracking-widest mb-1">Итоги CineIQ</h2>
+            <p id="resultModelMeta" class="text-[11px] text-textMuted uppercase tracking-wider mb-3">Модель: cineiq-1.0.0</p>
+            <p class="text-textSecondary text-sm mb-4">
+                <span id="resultScoreLabel">Правильных ответов</span>: <span id="finalScore" class="text-textPrimary font-bold">0</span> <span id="resultOfLabel">из</span> <span id="finalTotal" class="text-textPrimary font-bold">0</span>
+            </p>
+
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 max-w-5xl mx-auto mb-5 text-left">
+                <div class="bg-bg border border-border p-3.5">
+                    <div class="text-[10px] uppercase tracking-wider text-textMuted">Базовая эрудиция</div>
+                    <div id="metricErudition" class="text-lg font-extrabold text-textPrimary mt-1">0%</div>
+                    <div id="metricEruditionSub" class="text-[10px] text-textSecondary mt-0.5">—</div>
+                </div>
+                <div class="bg-bg border border-border p-3.5">
+                    <div class="text-[10px] uppercase tracking-wider text-textMuted">Социокультурная поправка</div>
+                    <div id="metricSocio" class="text-lg font-extrabold text-accent mt-1">+0.0%</div>
+                    <div id="metricSocioSub" class="text-[10px] text-textSecondary mt-0.5">D̄ = 0.00</div>
+                </div>
+                <div class="bg-bg border border-border p-3.5">
+                    <div class="text-[10px] uppercase tracking-wider text-textMuted">Широта знаний</div>
+                    <div id="metricBreadth" class="text-lg font-extrabold text-textPrimary mt-1">0%</div>
+                    <div id="metricBreadthSub" class="text-[10px] text-textSecondary mt-0.5">—</div>
+                </div>
+                <div class="bg-bg border border-border p-3.5">
+                    <div class="text-[10px] uppercase tracking-wider text-textMuted">Скорость</div>
+                    <div id="metricSpeed" class="text-lg font-extrabold text-textPrimary mt-1">—</div>
+                    <div id="metricSpeedSub" class="text-[10px] text-textSecondary mt-0.5">Таймер выкл</div>
+                </div>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-center gap-3 text-xs uppercase tracking-wider mb-3">
+                <div class="bg-bg border border-border px-4 py-2.5">
+                    <span class="text-textMuted mr-1.5">Базовый результат:</span>
+                    <span id="finalBaseScore" class="text-textPrimary font-extrabold">0.00</span>
+                </div>
+                <div class="bg-bg border border-border px-4 py-2.5">
+                    <span class="text-textMuted mr-1.5">CineIQ с поправкой:</span>
+                    <span id="finalWeightedScore" class="text-accent font-extrabold">0.00</span>
+                </div>
+                <div class="bg-bg border border-border px-4 py-2.5">
+                    <span class="text-textMuted mr-1.5">Ожидаемый фон группы:</span>
+                    <span id="finalGroupBaseline" class="text-textPrimary font-extrabold">0%</span>
+                </div>
+            </div>
+
+            <p class="text-textSecondary text-xs uppercase tracking-wider mb-1">
+                <span id="finalProfileNote">—</span>
+            </p>
+            <p id="finalReliabilityLine" class="text-textMuted text-xs uppercase tracking-wider mb-5">—</p>
+
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 max-w-5xl mx-auto mb-6 text-left">
+                <div class="bg-bg border border-border p-4">
+                    <div class="text-[10px] font-bold uppercase tracking-widest text-accent mb-2.5">Направления и школы</div>
+                    <div id="breakdownSchools" class="space-y-1.5 text-xs"></div>
+                </div>
+                <div class="bg-bg border border-border p-4">
+                    <div class="text-[10px] font-bold uppercase tracking-widest text-accent mb-2.5">Десятилетия</div>
+                    <div id="breakdownDecades" class="space-y-1.5 text-xs"></div>
+                </div>
+                <div class="bg-bg border border-border p-4">
+                    <div class="text-[10px] font-bold uppercase tracking-widest text-accent mb-2.5">Режиссёры</div>
+                    <div id="breakdownDirectors" class="space-y-1.5 text-xs"></div>
+                </div>
+            </div>
+
+            <div class="max-w-3xl mx-auto bg-bg border border-border p-5 text-left mb-6">
+                <div class="text-[10px] font-bold uppercase tracking-widest text-accent mb-2">Рецензия по раунду</div>
+                <p id="finalReviewText" class="text-sm leading-relaxed text-textPrimary"></p>
+            </div>
+
+            <button type="button" id="restartBtn" class="px-6 py-3 bg-accent hover:bg-accentHover text-white text-xs font-bold uppercase tracking-widest cursor-pointer">
+                Пройти заново
+            </button>
+        </section>
+    </main>
+
+    <div id="roundModal" class="hidden fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
+        <div class="w-full max-w-md bg-surface border border-border p-6 shadow-2xl">
+            <div class="flex items-center justify-between pb-3 mb-4 border-b border-border">
+                <h2 class="text-sm font-extrabold uppercase tracking-widest">Параметры нового раунда</h2>
+                <button type="button" id="closeRoundModalBtn" class="text-xs text-textSecondary hover:text-textPrimary uppercase cursor-pointer">✕</button>
+            </div>
+
+            <div class="space-y-4 text-xs">
+                <div>
+                    <label class="block text-[11px] font-bold uppercase tracking-wider text-textSecondary mb-1.5">Уровень</label>
+                    <select id="modalDifficulty" class="w-full px-3 py-2.5 bg-bg border border-border text-textPrimary outline-none focus:border-accent">
+                        <option value="beginner">Начальный</option>
+                        <option value="advanced">Продвинутый</option>
+                        <option value="cinephile">Синефил</option>
+                    </select>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-[11px] font-bold uppercase tracking-wider text-textSecondary mb-1.5">Возраст</label>
+                        <select id="modalAge" class="w-full px-3 py-2.5 bg-bg border border-border text-textPrimary outline-none focus:border-accent">
+                            <option value="18-24">18–24</option>
+                            <option value="25-34">25–34</option>
+                            <option value="35-44">35–44</option>
+                            <option value="45-59">45–59</option>
+                            <option value="60+">60+</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold uppercase tracking-wider text-textSecondary mb-1.5">Пол</label>
+                        <select id="modalGender" class="w-full px-3 py-2.5 bg-bg border border-border text-textPrimary outline-none focus:border-accent">
+                            <option value="male">Мужской</option>
+                            <option value="female">Женский</option>
+                            <option value="other">Не указывать</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-[11px] font-bold uppercase tracking-wider text-textSecondary mb-1.5">Страна проживания</label>
+                    <select id="modalCountry" class="w-full px-3 py-2.5 bg-bg border border-border text-textPrimary outline-none focus:border-accent">
+                        <option value="UA">Украина</option>
+                        <option value="BY">Беларусь</option>
+                        <option value="RU">Россия</option>
+                        <option value="PL">Польша</option>
+                        <option value="KZ">Казахстан</option>
+                        <option value="GE">Грузия</option>
+                        <option value="US">США</option>
+                        <option value="GB">Великобритания</option>
+                        <option value="DE">Германия</option>
+                        <option value="FR">Франция</option>
+                        <option value="JP">Япония</option>
+                        <option value="KR">Южная Корея</option>
+                        <option value="OTHER">Другая</option>
+                    </select>
+                </div>
+
+                <label class="flex items-center justify-between gap-3 px-3 py-2.5 bg-bg border border-border cursor-pointer">
+                    <span class="text-[11px] font-bold uppercase tracking-wider text-textSecondary">Режим с таймером (5 минут на ответ)</span>
+                    <input type="checkbox" id="modalTimer" class="accent-[#D9381E] w-4 h-4 cursor-pointer" />
+                </label>
+            </div>
+
+            <div class="mt-6 flex items-center justify-end gap-2">
+                <button type="button" id="cancelRoundModalBtn" class="px-4 py-2 bg-bg hover:bg-surfaceHover border border-border text-xs font-semibold uppercase tracking-wider cursor-pointer">
+                    Отмена
+                </button>
+                <button type="button" id="confirmRoundModalBtn" class="px-5 py-2 bg-accent hover:bg-accentHover text-white text-xs font-bold uppercase tracking-widest cursor-pointer">
+                    Начать раунд
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div id="lightbox" class="hidden fixed inset-0 z-50 bg-black/95 flex items-center justify-center p-4 cursor-zoom-out">
+        <img id="lightboxImg" src="" alt="Кадр на весь экран" class="max-w-full max-h-full object-contain" />
+        <button type="button" id="closeLightboxBtn" class="absolute top-4 right-4 px-4 py-2 bg-surface border border-border text-xs uppercase tracking-wider cursor-pointer">
+            Закрыть (Esc)
+        </button>
+    </div>
+
+    <script>
+        const MODEL_VERSION = 'cineiq-1.0.0';
+        const ROUND_SIZE = 100;
+        const TIMER_LIMIT_SEC = 300;
+        const CONFIDENCE_K = 20;
+        const STORAGE_KEY = 'kino_kadr_round_cineiq_v1';
+        const PROFILE_KEY = 'kino_kadr_profile_v1';
+        const HIER_STATS_KEY = 'kino_kadr_cineiq_hier_stats_v1';
+        const LANG_KEY = 'kino_kadr_lang_v1';
+        const THEME_KEY = 'kino_kadr_theme_v1';
+        const HOLIDAY_KEY = 'kino_kadr_holiday_v1';
+
+        const RATINGS_BY_TITLE = {
+            'побег из шоушенка': { kp: 9.1, imdb: 9.3, rt: 91 },
+            'матрица': { kp: 8.5, imdb: 8.7, rt: 83 },
+            'криминальное чтиво': { kp: 8.7, imdb: 8.9, rt: 92 },
+            'крестный отец': { kp: 8.7, imdb: 9.2, rt: 97 },
+            'темный рыцарь': { kp: 8.5, imdb: 9.0, rt: 94 },
+            'бэтмен начало': { kp: 7.9, imdb: 8.2, rt: 85 },
+            'бойцовский клуб': { kp: 8.7, imdb: 8.8, rt: 81 },
+            'форрест гамп': { kp: 8.9, imdb: 8.8, rt: 72 },
+            'начало': { kp: 8.7, imdb: 8.8, rt: 87 },
+            'интерстеллар': { kp: 8.6, imdb: 8.7, rt: 73 },
+            'сияние': { kp: 8.1, imdb: 8.4, rt: 83 },
+            'молчание ягнят': { kp: 8.3, imdb: 8.6, rt: 95 },
+            'семь': { kp: 8.3, imdb: 8.6, rt: 83 },
+            'список шиндлера': { kp: 8.8, imdb: 9.0, rt: 98 },
+            'спасти рядового райана': { kp: 8.3, imdb: 8.6, rt: 94 },
+            'сталкер': { kp: 8.1, imdb: 8.0, rt: 100 },
+            'солярис': { kp: 8.1, imdb: 8.0, rt: 92 },
+            'иваново детство': { kp: 7.9, imdb: 8.0, rt: 95 },
+            'космическая одиссея 2001 года': { kp: 8.0, imdb: 8.3, rt: 92 },
+            '2001 год космическая одиссея': { kp: 8.0, imdb: 8.3, rt: 92 },
+            'заводной апельсин': { kp: 8.0, imdb: 8.2, rt: 87 },
+            'цельнометаллическая оболочка': { kp: 8.0, imdb: 8.2, rt: 90 },
+            'унесенные призраками': { kp: 8.5, imdb: 8.6, rt: 96 },
+            'паразиты': { kp: 8.0, imdb: 8.5, rt: 99 },
+            'одержимость': { kp: 8.4, imdb: 8.5, rt: 94 },
+            'зеленая миля': { kp: 9.1, imdb: 8.6, rt: 79 },
+            '1 1': { kp: 8.8, imdb: 8.5, rt: 76 },
+            '1+1': { kp: 8.8, imdb: 8.5, rt: 76 },
+            'один плюс один': { kp: 8.8, imdb: 8.5, rt: 76 },
+            'леон': { kp: 8.7, imdb: 8.5, rt: 74 },
+            'властелин колец возвращение короля': { kp: 8.6, imdb: 9.0, rt: 95 },
+            'властелин колец братство кольца': { kp: 8.6, imdb: 8.9, rt: 91 },
+            'властелин колец две крепости': { kp: 8.6, imdb: 8.8, rt: 95 },
+            'гладиатор': { kp: 8.6, imdb: 8.5, rt: 80 },
+            'престиж': { kp: 8.5, imdb: 8.5, rt: 76 },
+            'остров проклятых': { kp: 8.5, imdb: 8.2, rt: 69 },
+            'бегущий по лезвию 2049': { kp: 7.8, imdb: 8.0, rt: 88 },
+            'бегущий по лезвию': { kp: 7.7, imdb: 8.1, rt: 89 },
+            'дюна': { kp: 7.7, imdb: 8.0, rt: 83 },
+            'опенгеймер': { kp: 8.1, imdb: 8.3, rt: 93 },
+            'таксист': { kp: 8.0, imdb: 8.2, rt: 96 },
+            'апокалипсис сегодня': { kp: 8.3, imdb: 8.4, rt: 98 },
+            'старикам тут не место': { kp: 7.8, imdb: 8.2, rt: 93 },
+            'вечное сияние чистого разума': { kp: 8.0, imdb: 8.3, rt: 92 },
+            'помни': { kp: 7.9, imdb: 8.4, rt: 93 },
+            'v значит вендетта': { kp: 7.9, imdb: 8.1, rt: 73 },
+            'безумный макс дорога ярости': { kp: 7.8, imdb: 8.1, rt: 97 },
+            'назад в будущее': { kp: 8.6, imdb: 8.5, rt: 93 },
+            'терминатор 2 судный день': { kp: 8.4, imdb: 8.6, rt: 91 },
+            'чужой': { kp: 8.1, imdb: 8.5, rt: 93 },
+            'нечто': { kp: 8.0, imdb: 8.2, rt: 85 },
+            'джокер': { kp: 8.0, imdb: 8.4, rt: 69 },
+            'социальная сеть': { kp: 7.7, imdb: 7.8, rt: 96 },
+            'ла ла ленд': { kp: 7.9, imdb: 8.0, rt: 91 },
+            'бесславные ублюдки': { kp: 8.0, imdb: 8.4, rt: 89 },
+            'джанго освобожденный': { kp: 8.2, imdb: 8.5, rt: 87 },
+            'гражданин кейн': { kp: 7.8, imdb: 8.3, rt: 99 },
+            'расемон': { kp: 7.9, imdb: 8.1, rt: 98 },
+            'семь самураев': { kp: 8.4, imdb: 8.6, rt: 100 },
+            'иди и смотри': { kp: 8.1, imdb: 8.3, rt: 90 },
+            'зеркало': { kp: 8.1, imdb: 8.0, rt: 94 }
+        };
+
+        const GENRE_LABELS = {
+            animation: { ru: 'Анимация / Мультфильмы', uk: 'Анімація / Мультфільми', en: 'Animation' },
+            drama: { ru: 'Драма', uk: 'Драма', en: 'Drama' },
+            comedy: { ru: 'Комедия', uk: 'Комедія', en: 'Comedy' },
+            thriller: { ru: 'Триллер', uk: 'Трилер', en: 'Thriller' },
+            scifi: { ru: 'Фантастика', uk: 'Фантастика', en: 'Sci-Fi' },
+            crime: { ru: 'Криминал', uk: 'Кримінал', en: 'Crime' },
+            action: { ru: 'Боевик', uk: 'Бойовик', en: 'Action' },
+            adventure: { ru: 'Приключения', uk: 'Пригоди', en: 'Adventure' },
+            horror: { ru: 'Ужасы', uk: 'Жахи', en: 'Horror' },
+            romance: { ru: 'Мелодрама', uk: 'Мелодрама', en: 'Romance' },
+            mystery: { ru: 'Детектив', uk: 'Детектив', en: 'Mystery' },
+            war: { ru: 'Военное', uk: 'Військове', en: 'War' },
+            history: { ru: 'Историческое', uk: 'Історичне', en: 'History' },
+            fantasy: { ru: 'Фэнтези', uk: 'Фентезі', en: 'Fantasy' },
+            family: { ru: 'Семейное', uk: 'Сімейне', en: 'Family' },
+            documentary: { ru: 'Документальное', uk: 'Документальне', en: 'Documentary' },
+            music: { ru: 'Музыка / Мюзикл', uk: 'Музика / Мюзикл', en: 'Music' },
+            western: { ru: 'Вестерн', uk: 'Вестерн', en: 'Western' },
+            other: { ru: 'Без жанра', uk: 'Без жанру', en: 'Uncategorized' }
+        };
+
+        const GENRE_ALIASES = {
+            animation: 'animation', анимация: 'animation', мультфильм: 'animation', мультфильмы: 'animation', анімація: 'animation', мультфільми: 'animation',
+            drama: 'drama', драма: 'drama',
+            comedy: 'comedy', комедия: 'comedy', комедія: 'comedy',
+            thriller: 'thriller', триллер: 'thriller', трилер: 'thriller',
+            'sci-fi': 'scifi', scifi: 'scifi', фантастика: 'scifi',
+            crime: 'crime', криминал: 'crime', кримінал: 'crime',
+            action: 'action', боевик: 'action', бойовик: 'action',
+            adventure: 'adventure', приключения: 'adventure', пригоди: 'adventure',
+            horror: 'horror', ужасы: 'horror', жахи: 'horror',
+            romance: 'romance', мелодрама: 'romance',
+            mystery: 'mystery', детектив: 'mystery',
+            war: 'war', военное: 'war', військове: 'war',
+            history: 'history', историческое: 'history', історичне: 'history',
+            fantasy: 'fantasy', фэнтези: 'fantasy', фентезі: 'fantasy',
+            family: 'family', семейное: 'family', сімейне: 'family',
+            documentary: 'documentary', документальное: 'documentary', документальне: 'documentary',
+            music: 'music', музыка: 'music', музика: 'music', мюзикл: 'music',
+            western: 'western', вестерн: 'western'
+        };
+
+        const COUNTRY_NAMES = {
+            UA: 'Украина', BY: 'Беларусь', RU: 'Россия', PL: 'Польша',
+            KZ: 'Казахстан', GE: 'Грузия', US: 'США', GB: 'Великобритания',
+            DE: 'Германия', FR: 'Франция', JP: 'Япония', KR: 'Южная Корея', OTHER: 'Другая'
+        };
+
+        const SCHOOL_LABELS = {
+            american: 'Американское кино',
+            european: 'Европейское кино',
+            asian: 'Азиатское кино',
+            soviet: 'Советское кино',
+            auteur: 'Авторское / др.'
+        };
+
+        const I18N = {
+            ru: {
+                code: 'RU', pageTitle: 'КИНО КАДР — Угадай фильм по кадру (CineIQ)', appTitle: 'КИНО КАДР',
+                frameOf: (i, n) => `Кадр ${i} из ${n}`, doneOf: (n) => `Готово: ${n} из ${n}`,
+                scoreLabel: 'Счёт', loadJson: 'Загрузить JSON', folder: 'Папка stills',
+                newRound: 'Новый раунд', reset: 'Сброс', difficultyLabel: 'Уровень:',
+                diffBeginner: 'Начальный', diffAdvanced: 'Продвинутый', diffCinephile: 'Синефил',
+                timerBtn: 'Таймер',
+                genresBtn: 'Жанры', genresPopoverTitle: 'Жанры в раунде', genresSelectAll: 'Все', genresClear: 'Снять',
+                poolInfo: (total, round) => `В базе: ${total} · Раунд: ${round}`,
+                fallbackImg: 'Изображение не найдено. Проверь путь в movies.json или выбери папку stills/.',
+                keysHint: 'Клавиши 1–4 для ответа, ← / → / Enter для перехода',
+                prevBtn: '← Назад', nextBtn: 'Далее →', summaryBtn: 'Итоги CineIQ →',
+                resultHeading: 'Итоги CineIQ', resultScoreLabel: 'Правильных ответов', resultOfLabel: 'из', restartBtn: 'Пройти заново',
+                closeLightbox: 'Закрыть (Esc)', noData: 'Нет данных',
+                correctMsg: (ans, meta, pts, speedNote) => `Верно! ${ans}${meta ? ' (' + meta + ')' : ''} · +${pts} балл(ов)${speedNote || ''}`,
+                wrongMsg: (ans, meta, simPct) => `Неверно. Правильный ответ: ${ans}${meta ? ' (' + meta + ')' : ''} · близость ${simPct}% · +0.00 балл(ов)`,
+                timeoutMsg: (ans, meta) => `Время вышло. Правильный ответ: ${ans}${meta ? ' (' + meta + ')' : ''} · +0.00 балл(ов)`,
+                demoBanner: 'Не удалось автоматически загрузить movies.json. Используется встроенный каталог (832 записи). Загрузи свой movies.json и папку stills/ кнопками сверху.',
+                noMatchesBanner: 'По выбранным жанрам и уровню пока нет фильмов. Отметь больше жанров или смени уровень.',
+                jsonLoaded: (n) => `Загружено вопросов и нормализовано оценок: ${n}`,
+                jsonError: 'Ошибка чтения JSON. Проверь формат movies.json.',
+                folderLoaded: (n) => `Подключено изображений из папки: ${n}`,
+                audioUpload: 'Аудиофайл', audioPlay: 'Играть', audioPause: 'Пауза', audioVol: 'Громкость',
+                themeTitle: 'Сменить тему', holidayTitle: 'Новогодний режим: гирлянда и снег'
+            },
+            uk: {
+                code: 'UA', pageTitle: 'КІНО КАДР — CineIQ', appTitle: 'КІНО КАДР',
+                frameOf: (i, n) => `Кадр ${i} з ${n}`, doneOf: (n) => `Готово: ${n} з ${n}`,
+                scoreLabel: 'Рахунок', loadJson: 'Завантажити JSON', folder: 'Папка stills',
+                newRound: 'Новий раунд', reset: 'Скинути', difficultyLabel: 'Рівень:',
+                diffBeginner: 'Початковий', diffAdvanced: 'Просунутий', diffCinephile: 'Синефіл',
+                timerBtn: 'Таймер',
+                genresBtn: 'Жанри', genresPopoverTitle: 'Жанри в раунді', genresSelectAll: 'Усі', genresClear: 'Зняти',
+                poolInfo: (total, round) => `У базі: ${total} · Раунд: ${round}`,
+                fallbackImg: 'Зображення не знайдено. Перевірте шлях у movies.json або оберіть папку stills/.',
+                keysHint: 'Клавіші 1–4 для відповіді, ← / → / Enter для переходу',
+                prevBtn: '← Назад', nextBtn: 'Далі →', summaryBtn: 'Підсумки CineIQ →',
+                resultHeading: 'Підсумки CineIQ', resultScoreLabel: 'Правильних відповідей', resultOfLabel: 'з', restartBtn: 'Пройти ще раз',
+                closeLightbox: 'Закрити (Esc)', noData: 'Немає даних',
+                correctMsg: (ans, meta, pts, speedNote) => `Вірно! ${ans}${meta ? ' (' + meta + ')' : ''} · +${pts} бал(ів)${speedNote || ''}`,
+                wrongMsg: (ans, meta, simPct) => `Невірно. Правильна відповідь: ${ans}${meta ? ' (' + meta + ')' : ''} · близькість ${simPct}% · +0.00 бал(ів)`,
+                timeoutMsg: (ans, meta) => `Час вийшов. Правильна відповідь: ${ans}${meta ? ' (' + meta + ')' : ''} · +0.00 бал(ів)`,
+                demoBanner: 'Не вдалося автоматично завантажити movies.json. Використовується вбудований каталог.',
+                noMatchesBanner: 'За обраними жанрами та рівнем немає фільмів.',
+                jsonLoaded: (n) => `Завантажено запитань: ${n}`,
+                jsonError: 'Помилка читання JSON.',
+                folderLoaded: (n) => `Підключено зображень: ${n}`,
+                audioUpload: 'Аудіофайл', audioPlay: 'Грати', audioPause: 'Пауза', audioVol: 'Гучність',
+                themeTitle: 'Змінити тему', holidayTitle: 'Новорічний режим: гірлянда і сніг'
+            },
+            en: {
+                code: 'EN', pageTitle: 'FRAME QUIZ — CineIQ', appTitle: 'FRAME QUIZ',
+                frameOf: (i, n) => `Frame ${i} of ${n}`, doneOf: (n) => `Done: ${n} of ${n}`,
+                scoreLabel: 'Score', loadJson: 'Load JSON', folder: 'stills folder',
+                newRound: 'New round', reset: 'Reset', difficultyLabel: 'Level:',
+                diffBeginner: 'Beginner', diffAdvanced: 'Advanced', diffCinephile: 'Cinephile',
+                timerBtn: 'Timer',
+                genresBtn: 'Genres', genresPopoverTitle: 'Genres in round', genresSelectAll: 'All', genresClear: 'Clear',
+                poolInfo: (total, round) => `Catalog: ${total} · Round: ${round}`,
+                fallbackImg: 'Image not found. Check movies.json or pick stills/ folder.',
+                keysHint: 'Keys 1–4 to answer, ← / → / Enter to navigate',
+                prevBtn: '← Back', nextBtn: 'Next →', summaryBtn: 'CineIQ Summary →',
+                resultHeading: 'CineIQ Summary', resultScoreLabel: 'Correct answers', resultOfLabel: 'of', restartBtn: 'Play again',
+                closeLightbox: 'Close (Esc)', noData: 'No data',
+                correctMsg: (ans, meta, pts, speedNote) => `Correct! ${ans}${meta ? ' (' + meta + ')' : ''} · +${pts} pts${speedNote || ''}`,
+                wrongMsg: (ans, meta, simPct) => `Wrong. Correct answer: ${ans}${meta ? ' (' + meta + ')' : ''} · similarity ${simPct}% · +0.00 pts`,
+                timeoutMsg: (ans, meta) => `Time is up. Correct answer: ${ans}${meta ? ' (' + meta + ')' : ''} · +0.00 pts`,
+                demoBanner: 'Could not auto-load movies.json. Using built-in catalog.',
+                noMatchesBanner: 'No films match the selected genres and level.',
+                jsonLoaded: (n) => `Loaded questions: ${n}`,
+                jsonError: 'Failed to read JSON.',
+                folderLoaded: (n) => `Connected images: ${n}`,
+                audioUpload: 'Audio file', audioPlay: 'Play', audioPause: 'Pause', audioVol: 'Volume',
+                themeTitle: 'Toggle theme', holidayTitle: 'Holiday mode: garland & snow'
+            }
+        };
+
+        const BASE_SEEDS = [
+            [1, 1994, 'Фрэнк Дарабонт', ['Побег из Шоушенка', 'Зелёная миля', 'Форрест Гамп', 'Список Шиндлера'], 0, 'beginner'],
+            [2, 1999, 'Лана и Лилли Вачовски', ['Начало', 'Матрица', 'Тёмный город', 'Экзистенция'], 1, 'beginner'],
+            [3, 1994, 'Квентин Тарантино', ['Бешеные псы', 'Джеки Браун', 'Криминальное чтиво', 'Настоящая любовь'], 2, 'beginner'],
+            [4, 1972, 'Фрэнсис Форд Коппола', ['Славные парни', 'Лицо со шрамом', 'Казино', 'Крёстный отец'], 3, 'beginner'],
+            [5, 2008, 'Кристофер Нолан', ['Тёмный рыцарь', 'Бэтмен: Начало', 'Город грехов', 'Схватка'], 0, 'beginner'],
+            [6, 1999, 'Дэвид Финчер', ['Семь', 'Бойцовский клуб', 'Игра', 'Американский психопат'], 1, 'beginner'],
+            [7, 1994, 'Роберт Земекис', ['Изгой', 'Назад в будущее', 'Форрест Гамп', 'Человек дождя'], 2, 'beginner'],
+            [8, 2010, 'Кристофер Нолан', ['Интерстеллар', 'Престиж', 'Остров проклятых', 'Начало'], 3, 'beginner'],
+            [9, 2014, 'Кристофер Нолан', ['Интерстеллар', 'Гравитация', 'Марсианин', 'Прибытие'], 0, 'beginner'],
+            [10, 1980, 'Стэнли Кубрик', ['Омен', 'Сияние', 'Изгоняющий дьявола', 'Ребёнок Розмари'], 1, 'beginner'],
+            [11, 1991, 'Джонатан Демми', ['Зодиак', 'Семь', 'Молчание ягнят', 'Красный дракон'], 2, 'beginner'],
+            [12, 1995, 'Дэвид Финчер', ['Помни', 'Остров проклятых', 'Пленницы', 'Семь'], 3, 'beginner'],
+            [13, 1993, 'Стивен Спилберг', ['Список Шиндлера', 'Пианист', 'Жизнь прекрасна', 'Спасти рядового Райана'], 0, 'beginner'],
+            [14, 1998, 'Стивен Спилберг', ['Дюнкерк', 'Спасти рядового Райана', '1917', 'По соображениям совести'], 1, 'beginner'],
+            [15, 1979, 'Андрей Тарковский', ['Солярис', 'Зеркало', 'Сталкер', 'Иваново детство'], 2, 'beginner'],
+            [16, 1972, 'Андрей Тарковский', ['Космическая одиссея 2001 года', 'Сталкер', 'Луна 2112', 'Солярис'], 3, 'beginner'],
+            [17, 1962, 'Андрей Тарковский', ['Иваново детство', 'Летят журавли', 'Баллада о солдате', 'Иди и смотри'], 0, 'beginner'],
+            [18, 1968, 'Стэнли Кубрик', ['Чужой', 'Космическая одиссея 2001 года', 'Бегущий по лезвию', 'Контакт'], 1, 'beginner'],
+            [19, 1971, 'Стэнли Кубрик', ['Цельнометаллическая оболочка', 'Таксист', 'Заводной апельсин', 'Бойцовский клуб'], 2, 'beginner'],
+            [20, 1987, 'Стэнли Кубрик', ['Взвод', 'Апокалипсис сегодня', 'Охотник на оленей', 'Цельнометаллическая оболочка'], 3, 'beginner'],
+            [43, 2001, 'Хаяо Миядзаки', ['Мой сосед Тоторо', 'Ходячий замок', 'Унесённые призраками', 'Принцесса Мононоке'], 2, 'beginner'],
+            [46, 2019, 'Пон Джун-хо', ['Воспоминания об убийстве', 'Паразиты', 'Пылающий', 'Служанка'], 1, 'beginner'],
+            [49, 2014, 'Дэмьен Шазелл', ['Одержимость', 'Ла-Ла Ленд', 'Чёрный лебедь', 'Бёрдмэн'], 0, 'beginner'],
+            [70, 1999, 'Фрэнк Дарабонт', ['Побег из Шоушенка', 'Зелёная миля', 'Список Шиндлера', 'Семь'], 1, 'beginner'],
+            [83, 2011, 'Оливье Накаш, Эрик Толедано', ['Зелёная книга', 'Запах женщины', '1+1', 'Амели'], 2, 'beginner'],
+            [88, 1994, 'Люк Бессон', ['Криминальное чтиво', 'Схватка', 'Таксист', 'Леон'], 3, 'beginner']
+        ];
+
+        function normalizeTitle(raw) {
+            return String(raw || '')
+                .toLowerCase()
+                .replace(/ё/g, 'е')
+                .replace(/[«»"'“”„`]/g, '')
+                .replace(/[–—−‐-]/g, ' ')
+                .replace(/[:.,!?()[\]]+/g, ' ')
+                .replace(/\s+/g, ' ')
+                .trim();
+        }
+
+        function titleSkeleton(raw) {
+            return normalizeTitle(raw)
+                .replace(/\b(эпизод|часть|фильм|том|глава)\s*\d*\b/g, ' ')
+                .replace(/\b\d{4}\s*год(а)?\b/g, ' ')
+                .replace(/\s+/g, ' ')
+                .trim();
+        }
+
+        function findLinkedRatings(title) {
+            const norm = normalizeTitle(title);
+            if (!norm) return null;
+            if (RATINGS_BY_TITLE[norm]) return RATINGS_BY_TITLE[norm];
+            const skel = titleSkeleton(title);
+            if (!skel) return null;
+            for (const [key, val] of Object.entries(RATINGS_BY_TITLE)) {
+                if (titleSkeleton(key) === skel) return val;
+            }
+            return null;
+        }
+
+        function parseRatingNumber(val, maxScale = 10) {
+            if (val === null || val === undefined || val === '') return null;
+            const num = typeof val === 'string' ? Number(val.replace('%', '').replace(',', '.').trim()) : Number(val);
+            if (!Number.isFinite(num) || num <= 0) return null;
+            return maxScale === 100 ? Math.min(100, Math.max(0, num)) : Math.min(10, Math.max(0, num));
+        }
+
+        function enrichMovieRecord(q) {
+            const correctTitle = String(q?.options?.[q?.correctIndex] || '').trim();
+            const linked = findLinkedRatings(correctTitle);
+            const existing = q?.ratings && typeof q.ratings === 'object' ? q.ratings : {};
+            const kp = parseRatingNumber(existing.kp ?? q?.kp ?? q?.kinopoiskRating ?? q?.kpRating ?? linked?.kp, 10);
+            const imdb = parseRatingNumber(existing.imdb ?? q?.imdb ?? q?.imdbRating ?? linked?.imdb, 10);
+            const rt = parseRatingNumber(existing.rt ?? q?.rt ?? q?.rottenTomatoes ?? q?.rtRating ?? linked?.rt, 100);
+            const hasExplicit = [existing.kp, existing.imdb, existing.rt, q?.kp, q?.imdb, q?.rt, q?.kinopoiskRating, q?.imdbRating, q?.rottenTomatoes]
+                .some(v => v !== null && v !== undefined && v !== '');
+            return {
+                ...q,
+                ratings: { kp, imdb, rt, linked: Boolean(hasExplicit || linked), sourceCount: [kp, imdb, rt].filter(v => v !== null).length }
+            };
+        }
+
+        function buildFallbackCatalog() {
+            const map = new Map(BASE_SEEDS.map(s => [s[0], s]));
+            const out = [];
+            for (let id = 1; id <= 832; id++) {
+                const seed = map.get(id);
+                const diff = id <= 100 ? 'beginner' : (id <= 300 ? 'advanced' : 'cinephile');
+                const img = `stills/${String(id).padStart(3, '0')}.jpg`;
+                if (seed) {
+                    const [, year, director, options, correctIndex, difficulty] = seed;
+                    out.push(enrichMovieRecord({ id, image: img, year, director, options, correctIndex, difficulty }));
+                } else {
+                    const year = 1950 + (id % 76);
+                    out.push(enrichMovieRecord({
+                        id, image: img, year, director: 'Каталог movies.json',
+                        options: [`Фильм #${id}`, `Альтернатива ${id}A`, `Альтернатива ${id}B`, `Альтернатива ${id}C`],
+                        correctIndex: 0, difficulty: diff
+                    }));
+                }
+            }
+            return out;
+        }
+
+        /* ==================== ИЕРАРХИЧЕСКАЯ МОДЕЛЬ CINEIQ (1.0.0) ==================== */
+        let userProfile = { age: '25-34', gender: 'male', country: 'UA' };
+        let hierStats = { movie: {}, director: {}, genre: {}, decade: {}, school: {}, demo: {} };
+        let timerMode = false;
+        let timerRemainingSec = TIMER_LIMIT_SEC;
+        let timerIntervalId = null;
+
+        const DIRECTOR_COUNTRY_HINTS = [
+            { match: ['тарковский', 'tarkovsky'], countries: ['RU', 'BY', 'UA'] },
+            { match: ['параджанов', 'parajanov', 'довженко', 'dovzhenko'], countries: ['UA', 'GE'] },
+            { match: ['вайда', 'wajda', 'кеслевский', 'kieslowski', 'павликовский', 'pawlikowski'], countries: ['PL'] },
+            { match: ['абашидзе', 'иоселиани', 'ioseliani', 'данелия', 'danelia'], countries: ['GE'] },
+            { match: ['омирбаев', 'omirbayev', 'бодров', 'bodrov'], countries: ['KZ', 'RU'] },
+            { match: ['балабанов', 'balabanov', 'звягинцев', 'zvyagintsev', 'климов', 'klimov', 'шепитько'], countries: ['RU', 'BY'] },
+            { match: ['миядзаки', 'miyazaki', 'куросава', 'kurosawa', 'одзу', 'ozu', 'кореэда'], countries: ['JP'] },
+            { match: ['пон джун хо', 'bong joon ho', 'пак чхан ук', 'park chan wook'], countries: ['KR'] }
+        ];
+
+        function inferDifficulty(q) {
+            if (q && typeof q.difficulty === 'string') return q.difficulty;
+            const id = Number(q?.id) || 0;
+            if (id > 0 && id <= 100) return 'beginner';
+            if (id > 100 && id <= 300) return 'advanced';
+            return 'cinephile';
+        }
+        function getDifficultyWeight(q) {
+            const d = inferDifficulty(q);
+            return d === 'cinephile' ? 1.5 : (d === 'advanced' ? 1.2 : 1.0);
+        }
+        function getDecade(q) {
+            const y = Number(q?.year);
+            return Number.isFinite(y) ? `${Math.floor(y / 10) * 10}s` : '1990s';
+        }
+        function inferMovieCountries(q) {
+            const explicit = Array.isArray(q?.countries) ? q.countries.map(c => String(c).toUpperCase()) : [];
+            if (explicit.length) return explicit;
+            const dir = normalizeTitle(q?.director);
+            const title = normalizeTitle(q?.options?.[q?.correctIndex]);
+            const found = new Set();
+            for (const h of DIRECTOR_COUNTRY_HINTS) {
+                if (h.match.some(m => dir.includes(normalizeTitle(m)))) h.countries.forEach(c => found.add(c));
+            }
+            if (['брат', 'андрей рублев', 'солярис', 'сталкер', 'зеркало', 'броненосец потемкин'].some(t => title.includes(t))) found.add('RU');
+            if (['иди и смотри'].some(t => title.includes(t))) found.add('BY');
+            if (['тени забытых предков', 'летят журавли'].some(t => title.includes(t))) found.add('UA');
+            if (['пепел и алмаз', 'три цвета синий', 'двойная жизнь вероники', 'холодная война', 'короткий фильм об убийстве'].some(t => title.includes(t))) found.add('PL');
+            return found.size ? Array.from(found) : ['US'];
+        }
+        function inferMacroSchool(q) {
+            const cs = inferMovieCountries(q);
+            if (cs.some(c => ['JP', 'KR'].includes(c))) return 'asian';
+            if (cs.some(c => ['RU', 'BY', 'UA', 'GE', 'KZ'].includes(c)) && (Number(q?.year) || 1990) <= 1991) return 'soviet';
+            if (cs.some(c => ['FR', 'DE', 'PL', 'GB', 'IT', 'ES', 'SE'].includes(c))) return 'european';
+            if (cs.includes('US')) return 'american';
+            return 'auteur';
+        }
+
+        function bumpBucket(bucket, key, isCorrect) {
+            if (!key) return;
+            const cur = bucket[key] || { n: 0, correct: 0 };
+            cur.n += 1;
+            if (isCorrect) cur.correct += 1;
+            bucket[key] = cur;
+        }
+        function recordHierarchicalObservation(q, profile, isCorrect) {
+            const mainGenre = getQuestionGenres(q)[0] || 'other';
+            const decade = getDecade(q);
+            const school = inferMacroSchool(q);
+            const dirKey = normalizeTitle(q?.director) || 'unknown';
+            bumpBucket(hierStats.movie, String(q.id), isCorrect);
+            bumpBucket(hierStats.director, dirKey, isCorrect);
+            bumpBucket(hierStats.genre, `${mainGenre}|${profile.gender}`, isCorrect);
+            bumpBucket(hierStats.decade, `${decade}|${profile.age}`, isCorrect);
+            bumpBucket(hierStats.school, `${school}|${profile.country}`, isCorrect);
+            bumpBucket(hierStats.demo, `${profile.age}|${profile.gender}|${profile.country}`, isCorrect);
+            safeSet(HIER_STATS_KEY, JSON.stringify(hierStats));
+        }
+
+        function computeHierarchicalExpectation(q, profile) {
+            const diff = inferDifficulty(q);
+            const priorDiff = diff === 'beginner' ? 0.72 : (diff === 'advanced' ? 0.55 : 0.40);
+            const mainGenre = getQuestionGenres(q)[0] || 'other';
+            const decade = getDecade(q);
+            const school = inferMacroSchool(q);
+            const dirKey = normalizeTitle(q?.director) || 'unknown';
+
+            const layers = [
+                { b: hierStats.movie?.[String(q.id)], weight: 1.4 },
+                { b: hierStats.director?.[dirKey], weight: 1.0 },
+                { b: hierStats.genre?.[`${mainGenre}|${profile.gender}`], weight: 0.8 },
+                { b: hierStats.decade?.[`${decade}|${profile.age}`], weight: 0.75 },
+                { b: hierStats.school?.[`${school}|${profile.country}`], weight: 0.7 },
+                { b: hierStats.demo?.[`${profile.age}|${profile.gender}|${profile.country}`], weight: 0.5 }
+            ];
+
+            let num = 6.0 * priorDiff;
+            let den = 6.0;
+            let obsN = 0;
+            for (const l of layers) {
+                if (l.b && l.b.n > 0) {
+                    const p = l.b.correct / l.b.n;
+                    const effN = Math.min(l.b.n, 50) * l.weight;
+                    num += effN * p;
+                    den += effN;
+                    obsN += l.b.n;
+                }
+            }
+
+            const year = Number(q?.year) || 1995;
+            let ageShift = 0;
+            if (profile.age === '18-24' && year < 1980) ageShift = -0.04;
+            else if (profile.age === '60+' && year < 1985) ageShift = -0.03;
+
+            const countries = inferMovieCountries(q);
+            const sameCountry = countries.includes(String(profile.country || '').toUpperCase());
+            const geoShift = sameCountry ? 0.03 : 0;
+
+            const e = Math.min(0.95, Math.max(0.05, num / den + ageShift + geoShift));
+            return { e, obsN, school, decade };
+        }
+
+        function computeDeviationZ(isCorrect, e) {
+            const y = isCorrect ? 1 : 0;
+            const denom = Math.sqrt(Math.max(0.0025, e * (1 - e)));
+            return Math.max(-2.5, Math.min(2.5, (y - e) / denom));
+        }
+
+        function detectFranchiseTag(title, franchiseField) {
+            if (franchiseField) return normalizeTitle(franchiseField);
+            const s = normalizeTitle(title);
+            if (s.includes('бэтмен') || s.includes('темный рыцарь') || s.includes('batman')) return 'batman';
+            if (s.includes('властелин колец')) return 'lotr';
+            if (s.includes('крестный отец')) return 'godfather';
+            if (s.includes('терминатор')) return 'terminator';
+            if (s.includes('чужой') || s.includes('чужие')) return 'alien';
+            if (s.includes('матрица')) return 'matrix';
+            return '';
+        }
+
+        function computeSemanticSimilarity(q, pickedIdx) {
+            const targetTitle = String(q?.options?.[q?.correctIndex] || '').trim();
+            const pickedTitle = String(q?.options?.[pickedIdx] || '').trim();
+            if (!pickedTitle || pickedIdx === q.correctIndex) return 1;
+            let score = 0;
+            const tf = detectFranchiseTag(targetTitle, q?.franchise);
+            const pf = detectFranchiseTag(pickedTitle, q?.optionFranchises?.[pickedIdx]);
+            if (tf && pf && tf === pf) score += 0.55;
+            if (normalizeTitle(q?.director) && normalizeTitle(q?.director) === normalizeTitle(q?.optionDirectors?.[pickedIdx])) score += 0.22;
+            const targetRatings = findLinkedRatings(targetTitle);
+            const pickedRatings = findLinkedRatings(pickedTitle);
+            if (targetRatings && pickedRatings) {
+                const diff = Math.abs((targetRatings.kp ?? 7.5) - (pickedRatings.kp ?? 7.5)) + Math.abs((targetRatings.imdb ?? 7.5) - (pickedRatings.imdb ?? 7.5));
+                score += Math.max(0, 1 - diff / 6) * 0.13;
+            }
+            return Math.min(0.92, Number(score.toFixed(3)));
+        }
+
+        function normalizedEntropy(countsMap) {
+            const values = Array.from(countsMap.values()).filter(v => v > 0);
+            const k = values.length;
+            if (k <= 1) return k === 1 ? 0.15 : 0;
+            const sum = values.reduce((a, b) => a + b, 0);
+            let h = 0;
+            for (const v of values) {
+                const p = v / sum;
+                h -= p * Math.log(p);
+            }
+            return h / Math.log(k);
+        }
+
+        function computeCineIQMetrics() {
+            const total = roundQuestions.length;
+            let answeredCount = 0;
+            let correctCount = 0;
+            let maxWeighted = 0;
+            let baseWeighted = 0;
+            let earnedWeighted = 0;
+            let eSum = 0;
+            let zSum = 0;
+            let obsTotal = 0;
+
+            const schoolCounts = new Map();
+            const genreCounts = new Map();
+            const decadeCounts = new Map();
+            const directorCounts = new Map();
+
+            const schoolStats = new Map(Object.keys(SCHOOL_LABELS).map(k => [k, { total: 0, correct: 0 }]));
+            const decadeStats = new Map();
+            const directorStats = new Map();
+
+            roundQuestions.forEach(q => {
+                const w = getDifficultyWeight(q);
+                maxWeighted += w;
+                const exp = computeHierarchicalExpectation(q, userProfile);
+                eSum += exp.e;
+                obsTotal += exp.obsN;
+
+                const dec = getDecade(q);
+                const dir = String(q.director || 'Не указан').trim();
+                const dBucket = decadeStats.get(dec) || { total: 0, correct: 0 };
+                const rBucket = directorStats.get(dir) || { total: 0, correct: 0 };
+                const sBucket = schoolStats.get(exp.school) || { total: 0, correct: 0 };
+
+                const sel = answers[q.id];
+                if (typeof sel === 'number') {
+                    answeredCount += 1;
+                    const isCorrect = sel === q.correctIndex;
+                    dBucket.total += 1; rBucket.total += 1; sBucket.total += 1;
+                    if (isCorrect) {
+                        correctCount += 1;
+                        baseWeighted += w;
+                        earnedWeighted += (answerPoints[q.id] ?? w);
+                        dBucket.correct += 1; rBucket.correct += 1; sBucket.correct += 1;
+
+                        schoolCounts.set(exp.school, (schoolCounts.get(exp.school) || 0) + 1);
+                        decadeCounts.set(dec, (decadeCounts.get(dec) || 0) + 1);
+                        directorCounts.set(normalizeTitle(dir), (directorCounts.get(normalizeTitle(dir)) || 0) + 1);
+                        getQuestionGenres(q).forEach(g => genreCounts.set(g, (genreCounts.get(g) || 0) + 1));
+                    }
+                    const z = answerZ[q.id] ?? computeDeviationZ(isCorrect, exp.e);
+                    zSum += z;
+                }
+                decadeStats.set(dec, dBucket);
+                directorStats.set(dir, rBucket);
+                schoolStats.set(exp.school, sBucket);
+            });
+
+            const accuracy = answeredCount > 0 ? correctCount / answeredCount : 0;
+            const eruditionPct = maxWeighted > 0 ? Math.min(100, (baseWeighted / maxWeighted) * 100) : 0;
+            const expectedGroupPct = total > 0 ? (eSum / total) * 100 : 0;
+
+            const meanZ = answeredCount > 0 ? zSum / answeredCount : 0;
+            const confidenceC = answeredCount > 0 ? answeredCount / (answeredCount + CONFIDENCE_K) : 0;
+            const sePct = answeredCount > 0 ? Math.sqrt((accuracy * (1 - accuracy)) / answeredCount) * 100 : 0;
+
+            let socioDelta = Math.max(-0.15, Math.min(0.15, meanZ * 0.06 * confidenceC));
+            if (accuracy < 0.35 && socioDelta > 0) socioDelta = 0;
+
+            let adjustedScore = Number((earnedWeighted * (1 + socioDelta)).toFixed(2));
+            if (accuracy < 0.35) adjustedScore = Math.min(adjustedScore, Number(baseWeighted.toFixed(2)));
+
+            const hSchool = normalizedEntropy(schoolCounts);
+            const hGenre = normalizedEntropy(genreCounts);
+            const hDecade = normalizedEntropy(decadeCounts);
+            const hDir = normalizedEntropy(directorCounts);
+            const breadthScore = correctCount > 0
+                ? Math.min(100, Math.round((0.45 * hSchool + 0.25 * hGenre + 0.15 * hDecade + 0.15 * hDir) * 100))
+                : 0;
+
+            const timedValues = roundQuestions.map(q => answerTimes[q.id]).filter(v => typeof v === 'number' && Number.isFinite(v));
+            const avgTimeSec = timedValues.length ? timedValues.reduce((a, b) => a + b, 0) / timedValues.length : null;
+            const speedScore = avgTimeSec !== null ? Math.max(0, Math.min(100, Math.round(100 - (avgTimeSec / TIMER_LIMIT_SEC) * 100))) : null;
+
+            const nearMissCount = roundQuestions.filter(q => {
+                const a = answers[q.id];
+                return typeof a === 'number' && a !== q.correctIndex && (answerSimilarity[q.id] || 0) >= 0.35;
+            }).length;
+
+            return {
+                total, answeredCount, correctCount, accuracy, eruditionPct, expectedGroupPct,
+                baseWeighted: Number(baseWeighted.toFixed(2)),
+                earnedWeighted: Number(earnedWeighted.toFixed(2)),
+                adjustedScore, meanZ, confidenceC, sePct, obsTotal,
+                socioDeltaPct: Number((socioDelta * 100).toFixed(1)),
+                breadthScore,
+                breadthDetail: `${schoolCounts.size} шк. · ${genreCounts.size} ж. · ${decadeCounts.size} дек.`,
+                avgTimeSec, speedScore, nearMissCount,
+                schoolStats, decadeStats, directorStats
+            };
+        }
+
+        function generateKindReview(m) {
+            const diffName = difficulty === 'cinephile' ? '«Синефил»' : (difficulty === 'advanced' ? '«Продвинутый»' : '«Начальный»');
+            const countryLabel = COUNTRY_NAMES[userProfile.country] || userProfile.country;
+            let opening = m.accuracy >= 0.85
+                ? 'Уверенный и точный раунд: визуальная память и чувство киноязыка сработали на высоком уровне.'
+                : (m.accuracy >= 0.6
+                    ? 'Ровный и содержательный результат: вы надёжно считываете ключевые кадры и авторский контекст.'
+                    : (m.accuracy >= 0.35
+                        ? 'Рабочая дистанция с хорошими точками роста: часть кадров узнана точно, остальное задаёт вектор для просмотра.'
+                        : 'Сложная выборка: в таких раундах важнее не счёт, а знакомство с новыми режиссёрами и эпохами.'));
+
+            const nearNote = m.nearMissCount > 0
+                ? ` В ${m.nearMissCount} неверных ответах выбор оказался близок по франшизе, режиссёру или рейтинговому профилю.`
+                : '';
+
+            const deltaSign = m.socioDeltaPct >= 0 ? '+' : '';
+            const groupDiff = (m.eruditionPct - m.expectedGroupPct);
+            const groupSign = groupDiff >= 0 ? '+' : '';
+            const groupNote = ` На уровне ${diffName} (${countryLabel}) базовая эрудиция составила ${m.eruditionPct.toFixed(1)}% против ожидаемого фона группы ${m.expectedGroupPct.toFixed(1)}% (${groupSign}${groupDiff.toFixed(1)} п.п.), поправка CineIQ: ${deltaSign}${m.socioDeltaPct.toFixed(1)}% при доверии C=${m.confidenceC.toFixed(2)}.`;
+            const speedNote = timerMode && m.avgTimeSec !== null ? ` Среднее время ответа: ${Math.round(m.avgTimeSec)} сек.` : '';
+            return opening + nearNote + groupNote + speedNote;
+        }
+
+        function recalculateRoundHistory() {
+            answerZ = {};
+            roundQuestions.forEach(q => {
+                const sel = answers[q.id];
+                if (typeof sel !== 'number') return;
+                const exp = computeHierarchicalExpectation(q, userProfile);
+                answerZ[q.id] = computeDeviationZ(sel === q.correctIndex, exp.e);
+            });
+            saveState();
+            render();
+        }
+
+        let allQuestions = [];
+        let roundQuestions = [];
+        let localImages = new Map();
+        let currentIndex = 0;
+        let answers = {};
+        let answerPoints = {};
+        let answerSimilarity = {};
+        let answerTimes = {};
+        let answerZ = {};
+        let difficulty = 'cinephile';
+        let selectedGenres = new Set();
+        let knownGenres = [];
+        let currentLang = 'ru';
+        let currentTheme = 'dark';
+        let holidayMode = false;
+
+        const els = {
+            appTitle: document.getElementById('appTitle'),
+            progressLabel: document.getElementById('progressLabel'),
+            scoreLabel: document.getElementById('scoreLabel'),
+            scoreValue: document.getElementById('scoreValue'),
+            loadJsonLabel: document.getElementById('loadJsonLabel'),
+            folderLabel: document.getElementById('folderLabel'),
+            difficultyLabel: document.getElementById('difficultyLabel'),
+            timerToggleBtn: document.getElementById('timerToggleBtn'),
+            timerDisplayBox: document.getElementById('timerDisplayBox'),
+            timerValue: document.getElementById('timerValue'),
+            genresBtnLabel: document.getElementById('genresBtnLabel'),
+            genresCountBadge: document.getElementById('genresCountBadge'),
+            genresToggleBtn: document.getElementById('genresToggleBtn'),
+            genresPopover: document.getElementById('genresPopover'),
+            genresPopoverTitle: document.getElementById('genresPopoverTitle'),
+            genresSelectAllBtn: document.getElementById('genresSelectAllBtn'),
+            genresClearBtn: document.getElementById('genresClearBtn'),
+            genresList: document.getElementById('genresList'),
+            profileSummary: document.getElementById('profileSummary'),
+            poolInfo: document.getElementById('poolInfo'),
+            statusBanner: document.getElementById('statusBanner'),
+            quizCard: document.getElementById('quizCard'),
+            resultCard: document.getElementById('resultCard'),
+            resultHeading: document.getElementById('resultHeading'),
+            resultModelMeta: document.getElementById('resultModelMeta'),
+            resultScoreLabel: document.getElementById('resultScoreLabel'),
+            resultOfLabel: document.getElementById('resultOfLabel'),
+            finalScore: document.getElementById('finalScore'),
+            finalTotal: document.getElementById('finalTotal'),
+            metricErudition: document.getElementById('metricErudition'),
+            metricEruditionSub: document.getElementById('metricEruditionSub'),
+            metricSocio: document.getElementById('metricSocio'),
+            metricSocioSub: document.getElementById('metricSocioSub'),
+            metricBreadth: document.getElementById('metricBreadth'),
+            metricBreadthSub: document.getElementById('metricBreadthSub'),
+            metricSpeed: document.getElementById('metricSpeed'),
+            metricSpeedSub: document.getElementById('metricSpeedSub'),
+            finalBaseScore: document.getElementById('finalBaseScore'),
+            finalWeightedScore: document.getElementById('finalWeightedScore'),
+            finalGroupBaseline: document.getElementById('finalGroupBaseline'),
+            finalProfileNote: document.getElementById('finalProfileNote'),
+            finalReliabilityLine: document.getElementById('finalReliabilityLine'),
+            breakdownSchools: document.getElementById('breakdownSchools'),
+            breakdownDecades: document.getElementById('breakdownDecades'),
+            breakdownDirectors: document.getElementById('breakdownDirectors'),
+            finalReviewText: document.getElementById('finalReviewText'),
+            restartBtn: document.getElementById('restartBtn'),
+            frameWrap: document.getElementById('frameWrap'),
+            frameImg: document.getElementById('frameImg'),
+            frameFallback: document.getElementById('frameFallback'),
+            ratingKpLink: document.getElementById('ratingKpLink'),
+            ratingKp: document.getElementById('ratingKp'),
+            ratingImdbLink: document.getElementById('ratingImdbLink'),
+            ratingImdb: document.getElementById('ratingImdb'),
+            ratingRtLink: document.getElementById('ratingRtLink'),
+            ratingRt: document.getElementById('ratingRt'),
+            ratingProfile: document.getElementById('ratingProfile'),
+            optionsGrid: document.getElementById('optionsGrid'),
+            feedbackText: document.getElementById('feedbackText'),
+            prevBtn: document.getElementById('prevBtn'),
+            nextBtn: document.getElementById('nextBtn'),
+            shuffleBtn: document.getElementById('shuffleBtn'),
+            resetBtn: document.getElementById('resetBtn'),
+            jsonFileInput: document.getElementById('jsonFileInput'),
+            folderInput: document.getElementById('folderInput'),
+            audioUploadLabel: document.getElementById('audioUploadLabel'),
+            audioFileInput: document.getElementById('audioFileInput'),
+            audioPlayBtn: document.getElementById('audioPlayBtn'),
+            audioSeekBar: document.getElementById('audioSeekBar'),
+            audioTimeLabel: document.getElementById('audioTimeLabel'),
+            audioVolLabel: document.getElementById('audioVolLabel'),
+            audioVolumeBar: document.getElementById('audioVolumeBar'),
+            audioVolumeValue: document.getElementById('audioVolumeValue'),
+            audioPlayer: document.getElementById('audioPlayer'),
+            roundModal: document.getElementById('roundModal'),
+            modalDifficulty: document.getElementById('modalDifficulty'),
+            modalAge: document.getElementById('modalAge'),
+            modalGender: document.getElementById('modalGender'),
+            modalCountry: document.getElementById('modalCountry'),
+            modalTimer: document.getElementById('modalTimer'),
+            closeRoundModalBtn: document.getElementById('closeRoundModalBtn'),
+            cancelRoundModalBtn: document.getElementById('cancelRoundModalBtn'),
+            confirmRoundModalBtn: document.getElementById('confirmRoundModalBtn'),
+            lightbox: document.getElementById('lightbox'),
+            lightboxImg: document.getElementById('lightboxImg'),
+            closeLightboxBtn: document.getElementById('closeLightboxBtn'),
+            themeToggleBtn: document.getElementById('themeToggleBtn'),
+            iconSun: document.getElementById('iconSun'),
+            iconMoon: document.getElementById('iconMoon'),
+            langToggleBtn: document.getElementById('langToggleBtn'),
+            langMenu: document.getElementById('langMenu'),
+            currentLangCode: document.getElementById('currentLangCode'),
+            holidayToggleBtn: document.getElementById('holidayToggleBtn'),
+            holidayGarland: document.getElementById('holidayGarland'),
+            snowCanvas: document.getElementById('snowCanvas'),
+        };
+
+        const t = () => I18N[currentLang] || I18N.ru;
+        function safeGet(k) { try { return localStorage.getItem(k); } catch { return null; } }
+        function safeSet(k, v) { try { localStorage.setItem(k, v); } catch {} }
+        function showStatus(msg) { els.statusBanner.textContent = msg; els.statusBanner.classList.remove('hidden'); }
+        function fmtTime(sec) {
+            if (!Number.isFinite(sec) || sec < 0) return '00:00';
+            return `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
+        }
+
+        function stopQuestionTimer() { if (timerIntervalId) { clearInterval(timerIntervalId); timerIntervalId = null; } }
+        function updateTimerDisplay() {
+            els.timerDisplayBox.classList.toggle('hidden', !timerMode);
+            if (!timerMode) return;
+            els.timerValue.textContent = fmtTime(timerRemainingSec);
+            els.timerDisplayBox.classList.toggle('is-warning', timerRemainingSec <= 60 && timerRemainingSec > 20);
+            els.timerDisplayBox.classList.toggle('is-danger', timerRemainingSec <= 20);
+        }
+        function startQuestionTimer() {
+            stopQuestionTimer();
+            if (!timerMode || !roundQuestions.length || currentIndex >= roundQuestions.length) { updateTimerDisplay(); return; }
+            const q = roundQuestions[currentIndex];
+            if (typeof answers[q.id] === 'number') {
+                timerRemainingSec = Math.max(0, TIMER_LIMIT_SEC - (answerTimes[q.id] ?? 0));
+                updateTimerDisplay();
+                return;
+            }
+            timerRemainingSec = TIMER_LIMIT_SEC;
+            updateTimerDisplay();
+            timerIntervalId = setInterval(() => {
+                timerRemainingSec = Math.max(0, timerRemainingSec - 1);
+                updateTimerDisplay();
+                if (timerRemainingSec <= 0) { stopQuestionTimer(); handleTimeout(); }
+            }, 1000);
+        }
+        function handleTimeout() {
+            const q = roundQuestions[currentIndex];
+            if (!q || typeof answers[q.id] === 'number') return;
+            const exp = computeHierarchicalExpectation(q, userProfile);
+            answers[q.id] = -1; answerPoints[q.id] = 0; answerSimilarity[q.id] = 0;
+            answerTimes[q.id] = TIMER_LIMIT_SEC;
+            answerZ[q.id] = computeDeviationZ(false, exp.e);
+            recordHierarchicalObservation(q, userProfile, false);
+            saveState(); render();
+        }
+        function updateTimerButtonUI() {
+            els.timerToggleBtn.textContent = t().timerBtn;
+            els.timerToggleBtn.setAttribute('aria-pressed', String(timerMode));
+            els.timerToggleBtn.className = timerMode
+                ? 'px-3 py-1.5 text-xs font-bold uppercase tracking-wider border border-accent bg-accent text-white cursor-pointer transition-colors'
+                : 'px-3 py-1.5 text-xs font-semibold uppercase tracking-wider border border-border bg-bg hover:bg-surfaceHover text-textSecondary hover:text-textPrimary cursor-pointer transition-colors';
+        }
+
+        function normalizeGenreKey(raw) { const s = String(raw || '').trim().toLowerCase(); return s ? (GENRE_ALIASES[s] || s) : ''; }
+        function getQuestionGenres(q) {
+            const rawList = Array.isArray(q?.genres) ? q.genres : (q?.genre ? [q.genre] : []);
+            const keys = rawList.map(normalizeGenreKey).filter(Boolean);
+            return keys.length ? Array.from(new Set(keys)) : ['other'];
+        }
+        function getGenreLabel(key) {
+            const entry = GENRE_LABELS[key];
+            return entry ? (entry[currentLang] || entry.ru) : key.charAt(0).toUpperCase() + key.slice(1);
+        }
+        function rebuildGenreCatalog(selectAllByDefault = false) {
+            const set = new Set(Object.keys(GENRE_LABELS).filter(k => k !== 'other'));
+            let hasOther = false;
+            allQuestions.forEach(q => getQuestionGenres(q).forEach(g => g === 'other' ? (hasOther = true) : set.add(g)));
+            if (hasOther) set.add('other');
+            knownGenres = Array.from(set).sort((a, b) => getGenreLabel(a).localeCompare(getGenreLabel(b), currentLang));
+            if (selectAllByDefault || selectedGenres.size === 0) selectedGenres = new Set(knownGenres);
+        }
+        function renderGenresPopover() {
+            const tr = t();
+            els.genresBtnLabel.textContent = tr.genresBtn;
+            els.genresPopoverTitle.textContent = tr.genresPopoverTitle;
+            els.genresSelectAllBtn.textContent = tr.genresSelectAll;
+            els.genresClearBtn.textContent = tr.genresClear;
+            const activeCount = knownGenres.filter(g => selectedGenres.has(g)).length;
+            els.genresCountBadge.textContent = `${activeCount}/${knownGenres.length}`;
+            els.genresList.innerHTML = knownGenres.map(g => {
+                const checked = selectedGenres.has(g) ? 'checked' : '';
+                return `<label class="flex items-center gap-2.5 px-2 py-1.5 hover:bg-surfaceHover cursor-pointer text-xs">
+                    <input type="checkbox" data-genre="${g}" ${checked} class="accent-[#D9381E] w-3.5 h-3.5 cursor-pointer" />
+                    <span class="truncate text-textPrimary">${getGenreLabel(g)}</span>
+                </label>`;
+            }).join('');
+        }
+        function filterQuestions(list) {
+            const byDiff = list.filter(q => {
+                const d = inferDifficulty(q);
+                if (difficulty === 'beginner') return d === 'beginner';
+                if (difficulty === 'advanced') return d === 'beginner' || d === 'advanced';
+                return true;
+            });
+            if (!selectedGenres.size) return [];
+            const hasGenreMeta = byDiff.some(q => (Array.isArray(q?.genres) && q.genres.length) || Boolean(q?.genre));
+            if (!hasGenreMeta) return byDiff;
+            return byDiff.filter(q => {
+                const gs = getQuestionGenres(q);
+                if (gs.length === 1 && gs[0] === 'other') return selectedGenres.has('other') || selectedGenres.size === knownGenres.length;
+                return gs.some(g => selectedGenres.has(g));
+            });
+        }
+        function sampleRandomRound(sourceList, limit = ROUND_SIZE) {
+            const copy = sourceList.slice();
+            for (let i = copy.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [copy[i], copy[j]] = [copy[j], copy[i]];
+            }
+            return copy.slice(0, Math.min(limit, copy.length));
+        }
+
+        function saveState() {
+            safeSet(STORAGE_KEY, JSON.stringify({
+                modelVersion: MODEL_VERSION,
+                difficulty, timerMode,
+                selectedGenres: Array.from(selectedGenres),
+                currentIndex, answers, answerPoints, answerSimilarity, answerTimes, answerZ,
+                roundIds: roundQuestions.map(q => q.id)
+            }));
+            safeSet(PROFILE_KEY, JSON.stringify(userProfile));
+        }
+
+        function buildNewRound(keepAnswers = false) {
+            stopQuestionTimer();
+            roundQuestions = sampleRandomRound(filterQuestions(allQuestions), ROUND_SIZE);
+            currentIndex = 0;
+            if (!keepAnswers) { answers = {}; answerPoints = {}; answerSimilarity = {}; answerTimes = {}; answerZ = {}; }
+            if (!roundQuestions.length && allQuestions.length) showStatus(t().noMatchesBanner);
+            saveState(); render();
+        }
+        function getScore() { return roundQuestions.reduce((acc, q) => acc + (answers[q.id] === q.correctIndex ? 1 : 0), 0); }
+        function resolveImageSrc(path) {
+            const filename = String(path || '').split(/[/\\]/).pop().toLowerCase();
+            return localImages.has(filename) ? localImages.get(filename) : path;
+        }
+
+        function updateDifficultyButtons() {
+            const tr = t();
+            const labels = { beginner: tr.diffBeginner, advanced: tr.diffAdvanced, cinephile: tr.diffCinephile };
+            document.querySelectorAll('.diff-btn').forEach(btn => {
+                const d = btn.dataset.diff;
+                btn.textContent = labels[d] || d;
+                const active = d === difficulty;
+                btn.className = active
+                    ? 'diff-btn px-3 py-1.5 text-xs font-bold uppercase tracking-wider border border-accent bg-accent text-white cursor-pointer'
+                    : 'diff-btn px-3 py-1.5 text-xs font-semibold uppercase tracking-wider border border-border bg-bg hover:bg-surfaceHover text-textSecondary hover:text-textPrimary cursor-pointer';
+            });
+            updateTimerButtonUI();
+        }
+
+        function applyLanguageUI() {
+            const tr = t();
+            document.documentElement.lang = currentLang;
+            document.title = tr.pageTitle;
+            els.currentLangCode.textContent = tr.code;
+            els.appTitle.textContent = tr.appTitle;
+            els.scoreLabel.textContent = tr.scoreLabel;
+            els.loadJsonLabel.textContent = tr.loadJson;
+            els.folderLabel.textContent = tr.folder;
+            els.shuffleBtn.textContent = tr.newRound;
+            els.resetBtn.textContent = tr.reset;
+            els.difficultyLabel.textContent = tr.difficultyLabel;
+            els.frameFallback.textContent = tr.fallbackImg;
+            els.resultHeading.textContent = tr.resultHeading;
+            els.resultScoreLabel.textContent = tr.resultScoreLabel;
+            els.resultOfLabel.textContent = tr.resultOfLabel;
+            els.restartBtn.textContent = tr.restartBtn;
+            els.closeLightboxBtn.textContent = tr.closeLightbox;
+            els.audioUploadLabel.textContent = tr.audioUpload;
+            els.audioPlayBtn.textContent = els.audioPlayer.paused ? tr.audioPlay : tr.audioPause;
+            if (els.audioVolLabel) els.audioVolLabel.textContent = tr.audioVol;
+            els.themeToggleBtn.title = tr.themeTitle;
+            els.holidayToggleBtn.title = tr.holidayTitle;
+            document.querySelectorAll('.lang-option').forEach(btn => btn.classList.toggle('text-accent', btn.dataset.lang === currentLang));
+            updateDifficultyButtons();
+            renderGenresPopover();
+        }
+
+        function applyTheme(theme) {
+            currentTheme = theme === 'light' ? 'light' : 'dark';
+            document.documentElement.setAttribute('data-theme', currentTheme);
+            els.iconSun.classList.toggle('hidden', currentTheme === 'light');
+            els.iconMoon.classList.toggle('hidden', currentTheme !== 'light');
+            safeSet(THEME_KEY, currentTheme);
+        }
+
+        function buildGarlandSVG() {
+            const width = 1440, swags = 9, segW = width / swags;
+            const colors = ['#ffd97d', '#ff6b57', '#fff2cc', '#52b788', '#ffb703'];
+            let wirePath = '', bulbs = '', idx = 0;
+            for (let s = 0; s < swags; s++) {
+                const x0 = s * segW, x1 = x0 + segW, cx = (x0 + x1) / 2, sag = 20 + (s % 2) * 5;
+                wirePath += `M ${x0} 1 Q ${cx} ${sag} ${x1} 1 `;
+                for (let k = 1; k <= 3; k++) {
+                    const u = k / 4;
+                    const bx = (1 - u) * (1 - u) * x0 + 2 * (1 - u) * u * cx + u * u * x1;
+                    const by = (1 - u) * (1 - u) * 1 + 2 * (1 - u) * u * sag + u * u * 1;
+                    const col = colors[idx % colors.length];
+                    const dur = (2.8 + (idx % 5) * 0.7).toFixed(2);
+                    const delay = ((idx % 7) * 0.45).toFixed(2);
+                    bulbs += `<g class="garland-bulb" style="animation-duration:${dur}s; animation-delay:${delay}s;">
+                        <circle cx="${bx.toFixed(1)}" cy="${(by + 7).toFixed(1)}" r="8" fill="url(#glow_${idx % colors.length})" opacity="0.55"/>
+                        <rect x="${(bx - 1.5).toFixed(1)}" y="${(by - 0.5).toFixed(1)}" width="3" height="3.5" fill="#1b261e"/>
+                        <ellipse cx="${bx.toFixed(1)}" cy="${(by + 6.5).toFixed(1)}" rx="3.1" ry="4.6" fill="${col}"/>
+                    </g>`;
+                    idx++;
+                }
+            }
+            const defs = colors.map((c, i) => `<radialGradient id="glow_${i}"><stop offset="0%" stop-color="${c}" stop-opacity="0.9"/><stop offset="100%" stop-color="${c}" stop-opacity="0"/></radialGradient>`).join('');
+            els.holidayGarland.innerHTML = `<svg viewBox="0 0 ${width} 36" preserveAspectRatio="none" class="w-full h-9 block overflow-visible"><defs>${defs}</defs><path d="${wirePath}" fill="none" stroke="#1f2e22" stroke-width="1.6"/>${bulbs}</svg>`;
+        }
+
+        let snowCtx = null, snowFlakes = [], snowAnimId = null;
+        function resizeSnow() { els.snowCanvas.width = window.innerWidth; els.snowCanvas.height = window.innerHeight; }
+        function spawnFlakeX(w) { const r = Math.random(); return r < 0.44 ? Math.random() * w * 0.22 : (r < 0.88 ? w * (0.78 + Math.random() * 0.22) : w * (0.22 + Math.random() * 0.56)); }
+        function animateSnow() {
+            if (!holidayMode) { snowAnimId = null; return; }
+            if (!snowCtx) snowCtx = els.snowCanvas.getContext('2d');
+            const w = els.snowCanvas.width, h = els.snowCanvas.height;
+            snowCtx.clearRect(0, 0, w, h);
+            const isLight = currentTheme === 'light';
+            snowFlakes.forEach(f => {
+                f.phase += 0.012; f.y += f.vy; f.x += f.vx + Math.sin(f.phase) * 0.22;
+                if (f.y > h + 6) { f.y = -6; f.x = spawnFlakeX(w); }
+                snowCtx.beginPath(); snowCtx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+                snowCtx.fillStyle = isLight ? `rgba(120,145,175,${(f.alpha * 0.65).toFixed(2)})` : `rgba(245,248,255,${f.alpha.toFixed(2)})`;
+                snowCtx.fill();
+            });
+            snowAnimId = requestAnimationFrame(animateSnow);
+        }
+        function setHolidayMode(enabled) {
+            holidayMode = Boolean(enabled);
+            els.holidayToggleBtn.setAttribute('aria-pressed', String(holidayMode));
+            els.holidayGarland.classList.toggle('is-active', holidayMode);
+            els.snowCanvas.classList.toggle('is-active', holidayMode);
+            safeSet(HOLIDAY_KEY, holidayMode ? '1' : '0');
+            if (holidayMode) {
+                if (!els.holidayGarland.innerHTML) buildGarlandSVG();
+                resizeSnow();
+                if (!snowFlakes.length) {
+                    snowFlakes = Array.from({ length: 56 }, () => ({
+                        x: spawnFlakeX(els.snowCanvas.width || window.innerWidth),
+                        y: Math.random() * (els.snowCanvas.height || window.innerHeight),
+                        r: 1 + Math.random() * 2.3, vy: 0.35 + Math.random() * 0.75,
+                        vx: (Math.random() - 0.5) * 0.25, phase: Math.random() * Math.PI * 2,
+                        alpha: 0.3 + Math.random() * 0.5
+                    }));
+                }
+                if (!snowAnimId) animateSnow();
+            } else if (snowAnimId) {
+                cancelAnimationFrame(snowAnimId); snowAnimId = null;
+                if (snowCtx) snowCtx.clearRect(0, 0, els.snowCanvas.width, els.snowCanvas.height);
+            }
+        }
+
+        els.audioFileInput.addEventListener('change', (e) => {
+            const file = e.target.files?.[0];
+            if (!file) return;
+            els.audioPlayer.src = URL.createObjectURL(file);
+            els.audioPlayer.load();
+            els.audioPlayBtn.disabled = false; els.audioSeekBar.disabled = false;
+            els.audioPlayBtn.textContent = t().audioPlay;
+        });
+        els.audioPlayBtn.addEventListener('click', () => {
+            if (!els.audioPlayer.src || els.audioPlayBtn.disabled) return;
+            if (els.audioPlayer.paused) { els.audioPlayer.play().catch(() => {}); els.audioPlayBtn.textContent = t().audioPause; }
+            else { els.audioPlayer.pause(); els.audioPlayBtn.textContent = t().audioPlay; }
+        });
+        els.audioPlayer.addEventListener('loadedmetadata', () => {
+            els.audioSeekBar.max = String(els.audioPlayer.duration || 100);
+            els.audioTimeLabel.textContent = `00:00 / ${fmtTime(els.audioPlayer.duration)}`;
+        });
+        els.audioPlayer.addEventListener('timeupdate', () => {
+            els.audioSeekBar.value = String(els.audioPlayer.currentTime || 0);
+            els.audioTimeLabel.textContent = `${fmtTime(els.audioPlayer.currentTime)} / ${fmtTime(els.audioPlayer.duration)}`;
+        });
+        ['play', 'pause', 'ended'].forEach(ev => els.audioPlayer.addEventListener(ev, () => { els.audioPlayBtn.textContent = els.audioPlayer.paused ? t().audioPlay : t().audioPause; }));
+        els.audioSeekBar.addEventListener('input', () => { els.audioPlayer.currentTime = Number(els.audioSeekBar.value); });
+
+        const VOLUME_KEY = 'kino_kadr_audio_vol_v1';
+        function applyAudioVolume(vol) {
+            const clamped = Math.min(1, Math.max(0, Number(vol)));
+            els.audioPlayer.volume = clamped; els.audioVolumeBar.value = String(clamped);
+            els.audioVolumeValue.textContent = `${Math.round(clamped * 100)}%`;
+            safeSet(VOLUME_KEY, String(clamped));
+        }
+        const savedVol = Number(safeGet(VOLUME_KEY));
+        applyAudioVolume(Number.isFinite(savedVol) && savedVol >= 0 && savedVol <= 1 ? savedVol : 1);
+        els.audioVolumeBar.addEventListener('input', () => applyAudioVolume(els.audioVolumeBar.value));
+
+        function buildAggregatorUrl(platform, title) {
+            const encoded = encodeURIComponent(String(title || '').trim());
+            if (platform === 'kp') return `https://www.kinopoisk.ru/index.php?kp_query=${encoded}`;
+            if (platform === 'imdb') return `https://www.imdb.com/find/?q=${encoded}`;
+            return `https://www.rottentomatoes.com/search?search=${encoded}`;
+        }
+        function setAggregatorLinkLock(linkEl, locked, url, tooltip) {
+            linkEl.classList.toggle('is-locked', locked);
+            if (locked) { linkEl.removeAttribute('href'); linkEl.removeAttribute('title'); linkEl.setAttribute('aria-disabled', 'true'); linkEl.setAttribute('tabindex', '-1'); }
+            else { linkEl.href = url; linkEl.title = tooltip; linkEl.setAttribute('aria-disabled', 'false'); linkEl.removeAttribute('tabindex'); }
+        }
+        function renderRatingsStrip(q, isAnswered) {
+            const tr = t(), r = q?.ratings || {}, title = String(q?.options?.[q?.correctIndex] || '').trim(), tag = r.linked ? '' : ' (оценка)';
+            els.ratingKp.textContent = r.kp != null ? `КП ${r.kp.toFixed(1)}${tag}` : `КП · ${tr.noData}`;
+            els.ratingImdb.textContent = r.imdb != null ? `IMDb ${r.imdb.toFixed(1)}${tag}` : `IMDb · ${tr.noData}`;
+            els.ratingRt.textContent = r.rt != null ? `RT ${Math.round(r.rt)}%${tag}` : `RT · ${tr.noData}`;
+            const unlocked = Boolean(isAnswered && title);
+            setAggregatorLinkLock(els.ratingKpLink, !unlocked, q?.urlKp || buildAggregatorUrl('kp', title), `Кинопоиск: ${title}`);
+            setAggregatorLinkLock(els.ratingImdbLink, !unlocked, q?.urlImdb || buildAggregatorUrl('imdb', title), `IMDb: ${title}`);
+            setAggregatorLinkLock(els.ratingRtLink, !unlocked, q?.urlRt || buildAggregatorUrl('rt', title), `Rotten Tomatoes: ${title}`);
+            const exp = computeHierarchicalExpectation(q, userProfile);
+            els.ratingProfile.textContent = `${Math.round(exp.e * 100)}%`;
+        }
+        [els.ratingKpLink, els.ratingImdbLink, els.ratingRtLink].forEach(link => link.addEventListener('click', (e) => {
+            if (link.classList.contains('is-locked') || !link.getAttribute('href')) e.preventDefault();
+        }));
+
+        function renderBreakdownList(container, entries, labelFn, limit = 6) {
+            const rows = entries
+                .filter(([, b]) => b.total > 0)
+                .sort((a, b) => b[1].total - a[1].total)
+                .slice(0, limit);
+            if (!rows.length) {
+                container.innerHTML = `<div class="text-textMuted">Нет ответов для среза</div>`;
+                return;
+            }
+            container.innerHTML = rows.map(([k, b]) => {
+                const pct = Math.round((b.correct / b.total) * 100);
+                return `<div class="flex items-center justify-between gap-2 border-b border-border/60 pb-1">
+                    <span class="truncate text-textPrimary">${labelFn(k)}</span>
+                    <span class="font-mono text-textSecondary shrink-0">${b.correct}/${b.total} (${pct}%)</span>
+                </div>`;
+            }).join('');
+        }
+
+        function render() {
+            const tr = t();
+            updateDifficultyButtons();
+            renderGenresPopover();
+            const countryLabel = COUNTRY_NAMES[userProfile.country] || userProfile.country;
+            els.profileSummary.textContent = `Профиль: ${userProfile.age} · ${userProfile.gender} · ${countryLabel}`;
+            els.poolInfo.textContent = tr.poolInfo(allQuestions.length, roundQuestions.length);
+
+            if (!roundQuestions.length) {
+                stopQuestionTimer();
+                els.quizCard.classList.remove('hidden'); els.resultCard.classList.add('hidden');
+                els.frameImg.classList.add('hidden'); els.frameFallback.classList.remove('hidden');
+                els.optionsGrid.innerHTML = ''; els.progressLabel.textContent = tr.frameOf(0, 0); els.scoreValue.textContent = '0';
+                els.ratingKp.textContent = tr.noData; els.ratingImdb.textContent = tr.noData; els.ratingRt.textContent = tr.noData;
+                els.ratingProfile.textContent = '—';
+                setAggregatorLinkLock(els.ratingKpLink, true, '', ''); setAggregatorLinkLock(els.ratingImdbLink, true, '', ''); setAggregatorLinkLock(els.ratingRtLink, true, '', '');
+                els.feedbackText.textContent = tr.keysHint; els.prevBtn.disabled = true; els.nextBtn.disabled = true;
+                updateTimerDisplay(); return;
+            }
+            els.nextBtn.disabled = false;
+
+            if (currentIndex >= roundQuestions.length) {
+                stopQuestionTimer();
+                const m = computeCineIQMetrics();
+                els.quizCard.classList.add('hidden'); els.resultCard.classList.remove('hidden');
+                els.resultHeading.textContent = tr.resultHeading;
+                els.resultModelMeta.textContent = `Модель: ${MODEL_VERSION} · N = ${m.answeredCount}/${m.total}`;
+                els.finalScore.textContent = m.correctCount; els.finalTotal.textContent = m.total;
+
+                els.metricErudition.textContent = `${m.eruditionPct.toFixed(1)}%`;
+                els.metricEruditionSub.textContent = `Точность: ${(m.accuracy * 100).toFixed(1)}%`;
+
+                const sign = m.socioDeltaPct >= 0 ? '+' : '';
+                els.metricSocio.textContent = `${sign}${m.socioDeltaPct.toFixed(1)}%`;
+                els.metricSocioSub.textContent = `D̄ = ${m.meanZ >= 0 ? '+' : ''}${m.meanZ.toFixed(2)} (кор. ±15%)`;
+
+                els.metricBreadth.textContent = `${m.breadthScore}%`;
+                els.metricBreadthSub.textContent = m.breadthDetail;
+
+                if (m.speedScore !== null) {
+                    els.metricSpeed.textContent = `${m.speedScore}/100`;
+                    els.metricSpeedSub.textContent = `Ср. ${Math.round(m.avgTimeSec)} сек`;
+                } else {
+                    els.metricSpeed.textContent = '—';
+                    els.metricSpeedSub.textContent = timerMode ? 'Нет замеров' : 'Таймер выкл';
+                }
+
+                els.finalBaseScore.textContent = m.baseWeighted.toFixed(2);
+                els.finalWeightedScore.textContent = m.adjustedScore.toFixed(2);
+                els.finalGroupBaseline.textContent = `${m.expectedGroupPct.toFixed(1)}%`;
+                els.finalProfileNote.textContent = `${userProfile.age} · ${userProfile.gender} · ${countryLabel}`;
+                els.finalReliabilityLine.textContent = `Доверие поправке C = ${m.confidenceC.toFixed(2)} · Ошибка доли ±${m.sePct.toFixed(1)}% · Наблюдений в кэше: ${m.obsTotal}`;
+
+                renderBreakdownList(els.breakdownSchools, Array.from(m.schoolStats.entries()), k => SCHOOL_LABELS[k] || k);
+                renderBreakdownList(els.breakdownDecades, Array.from(m.decadeStats.entries()), k => k);
+                renderBreakdownList(els.breakdownDirectors, Array.from(m.directorStats.entries()), k => k);
+
+                els.finalReviewText.textContent = generateKindReview(m);
+                els.progressLabel.textContent = tr.doneOf(m.total);
+                els.scoreValue.textContent = m.correctCount;
+                return;
+            }
+
+            els.quizCard.classList.remove('hidden'); els.resultCard.classList.add('hidden');
+            const q = roundQuestions[currentIndex];
+            const selected = answers[q.id];
+            const isAnswered = typeof selected === 'number';
+
+            els.progressLabel.textContent = tr.frameOf(currentIndex + 1, roundQuestions.length);
+            els.scoreValue.textContent = getScore();
+            renderRatingsStrip(q, isAnswered);
+
+            els.frameFallback.classList.add('hidden'); els.frameImg.classList.remove('hidden');
+            els.frameImg.src = resolveImageSrc(q.image);
+            els.frameImg.onerror = () => { els.frameImg.classList.add('hidden'); els.frameFallback.classList.remove('hidden'); };
+
+            els.optionsGrid.innerHTML = '';
+            q.options.forEach((opt, idx) => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'option-btn text-left px-4 py-3.5 bg-bg hover:bg-surfaceHover border border-border text-sm font-medium transition-colors cursor-pointer flex items-center gap-3';
+                btn.innerHTML = `<span class="text-xs font-bold text-textMuted w-5">${idx + 1}.</span><span>${opt}</span>`;
+                if (isAnswered) {
+                    btn.disabled = true; btn.classList.remove('cursor-pointer', 'hover:bg-surfaceHover');
+                    if (idx === q.correctIndex) btn.classList.add('correct');
+                    else if (idx === selected) btn.classList.add((answerSimilarity[q.id] ?? 0) >= 0.45 ? 'near-miss' : 'wrong');
+                    else btn.classList.add('dimmed');
+                } else {
+                    btn.addEventListener('click', () => selectOption(idx));
+                }
+                els.optionsGrid.appendChild(btn);
+            });
+
+            if (isAnswered) {
+                const meta = [q.year, q.director].filter(Boolean).join(' · ');
+                const ans = q.options[q.correctIndex];
+                const pts = (answerPoints[q.id] || 0).toFixed(2);
+                const simPct = Math.round((answerSimilarity[q.id] || 0) * 100);
+                if (selected === -1) els.feedbackText.textContent = tr.timeoutMsg(ans, meta);
+                else if (selected === q.correctIndex) {
+                    const spent = answerTimes[q.id];
+                    els.feedbackText.textContent = tr.correctMsg(ans, meta, pts, timerMode && Number.isFinite(spent) ? ` · ${spent}с` : '');
+                } else els.feedbackText.textContent = tr.wrongMsg(ans, meta, simPct);
+            } else {
+                els.feedbackText.textContent = tr.keysHint;
+            }
+
+            els.prevBtn.textContent = tr.prevBtn; els.prevBtn.disabled = currentIndex === 0;
+            els.nextBtn.textContent = currentIndex === roundQuestions.length - 1 ? tr.summaryBtn : tr.nextBtn;
+            startQuestionTimer();
+        }
+
+        function selectOption(idx) {
+            const q = roundQuestions[currentIndex];
+            if (!q || typeof answers[q.id] === 'number') return;
+            const spent = timerMode ? Math.min(TIMER_LIMIT_SEC, Math.max(0, TIMER_LIMIT_SEC - timerRemainingSec)) : 0;
+            stopQuestionTimer();
+
+            answers[q.id] = idx;
+            if (timerMode) answerTimes[q.id] = spent;
+
+            const isCorrect = idx === q.correctIndex;
+            const exp = computeHierarchicalExpectation(q, userProfile);
+            answerZ[q.id] = computeDeviationZ(isCorrect, exp.e);
+            recordHierarchicalObservation(q, userProfile, isCorrect);
+
+            const weight = getDifficultyWeight(q);
+            if (isCorrect) {
+                answerSimilarity[q.id] = 1;
+                const speedRatio = timerMode ? Math.max(0, (TIMER_LIMIT_SEC - spent) / TIMER_LIMIT_SEC) : 0;
+                answerPoints[q.id] = Number((weight * (1 + speedRatio * 0.25)).toFixed(2));
+            } else {
+                answerSimilarity[q.id] = computeSemanticSimilarity(q, idx);
+                answerPoints[q.id] = 0;
+            }
+            saveState(); render();
+        }
+
+        function openRoundModal() {
+            els.modalDifficulty.value = difficulty; els.modalAge.value = userProfile.age;
+            els.modalGender.value = userProfile.gender; els.modalCountry.value = userProfile.country;
+            els.modalTimer.checked = timerMode; els.roundModal.classList.remove('hidden');
+        }
+        function closeRoundModal() { els.roundModal.classList.add('hidden'); }
+
+        els.shuffleBtn.addEventListener('click', openRoundModal);
+        els.closeRoundModalBtn.addEventListener('click', closeRoundModal);
+        els.cancelRoundModalBtn.addEventListener('click', closeRoundModal);
+        els.confirmRoundModalBtn.addEventListener('click', () => {
+            difficulty = els.modalDifficulty.value;
+            userProfile = { age: els.modalAge.value, gender: els.modalGender.value, country: els.modalCountry.value };
+            timerMode = Boolean(els.modalTimer.checked);
+            closeRoundModal(); buildNewRound(false);
+        });
+        els.timerToggleBtn.addEventListener('click', () => { timerMode = !timerMode; buildNewRound(false); });
+
+        function openLightbox() { if (!els.frameImg.src || els.frameImg.classList.contains('hidden')) return; els.lightboxImg.src = els.frameImg.src; els.lightbox.classList.remove('hidden'); }
+        function closeLightbox() { els.lightbox.classList.add('hidden'); }
+
+        async function init() {
+            applyTheme(safeGet(THEME_KEY) === 'light' ? 'light' : 'dark');
+            const savedLang = safeGet(LANG_KEY);
+            if (savedLang && I18N[savedLang]) currentLang = savedLang;
+            try { const p = JSON.parse(safeGet(PROFILE_KEY) || 'null'); if (p && p.age && p.gender && p.country) userProfile = p; } catch {}
+            try { const hs = JSON.parse(safeGet(HIER_STATS_KEY) || 'null'); if (hs && typeof hs === 'object') hierStats = { ...hierStats, ...hs }; } catch {}
+            applyLanguageUI();
+            if (safeGet(HOLIDAY_KEY) === '1') setHolidayMode(true);
+
+            let saved = null;
+            try { saved = JSON.parse(safeGet(STORAGE_KEY) || 'null'); } catch {}
+
+            let loadedFromFile = false;
+            try {
+                const res = await fetch('movies.json', { cache: 'no-store' });
+                if (!res.ok) throw new Error('no movies.json');
+                const data = await res.json();
+                if (Array.isArray(data) && data.length) { allQuestions = data.map(enrichMovieRecord); loadedFromFile = true; }
+            } catch {}
+            if (!allQuestions.length) { allQuestions = buildFallbackCatalog(); showStatus(t().demoBanner); }
+
+            if (saved && Array.isArray(saved.selectedGenres)) selectedGenres = new Set(saved.selectedGenres.map(normalizeGenreKey).filter(Boolean));
+            rebuildGenreCatalog(!saved || !Array.isArray(saved.selectedGenres));
+
+            if (saved && Array.isArray(saved.roundIds) && saved.roundIds.length) {
+                difficulty = saved.difficulty || 'cinephile';
+                timerMode = Boolean(saved.timerMode);
+                const map = new Map(allQuestions.map(q => [q.id, q]));
+                const restored = saved.roundIds.map(id => map.get(id)).filter(Boolean);
+                if (restored.length) {
+                    roundQuestions = restored;
+                    answers = saved.answers || {}; answerPoints = saved.answerPoints || {};
+                    answerSimilarity = saved.answerSimilarity || {}; answerTimes = saved.answerTimes || {};
+                    answerZ = saved.answerZ || {};
+                    currentIndex = typeof saved.currentIndex === 'number' ? Math.min(saved.currentIndex, roundQuestions.length) : 0;
+                    if (!loadedFromFile) showStatus(t().demoBanner);
+                    if (saved.modelVersion !== MODEL_VERSION) recalculateRoundHistory();
+                    else render();
+                    return;
+                }
+            }
+            buildNewRound(false);
+        }
+
+        document.getElementById('difficultyBar').addEventListener('click', (e) => {
+            const btn = e.target.closest('button[data-diff]');
+            if (!btn) return;
+            difficulty = btn.dataset.diff; buildNewRound(false);
+        });
+        els.genresToggleBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const hidden = els.genresPopover.classList.toggle('hidden');
+            els.genresToggleBtn.setAttribute('aria-expanded', String(!hidden));
+        });
+        els.genresList.addEventListener('change', (e) => {
+            const cb = e.target.closest('input[type="checkbox"][data-genre]');
+            if (!cb) return;
+            cb.checked ? selectedGenres.add(cb.dataset.genre) : selectedGenres.delete(cb.dataset.genre);
+            buildNewRound(false);
+        });
+        els.genresSelectAllBtn.addEventListener('click', () => { selectedGenres = new Set(knownGenres); buildNewRound(false); });
+        els.genresClearBtn.addEventListener('click', () => { selectedGenres.clear(); buildNewRound(false); });
+
+        els.jsonFileInput.addEventListener('change', async (e) => {
+            const file = e.target.files?.[0];
+            if (!file) return;
+            try {
+                const data = JSON.parse(await file.text());
+                if (!Array.isArray(data) || !data.length) throw new Error();
+                allQuestions = data.map(enrichMovieRecord);
+                rebuildGenreCatalog(true); showStatus(t().jsonLoaded(allQuestions.length)); buildNewRound(false);
+            } catch { showStatus(t().jsonError); }
+        });
+        els.folderInput.addEventListener('change', (e) => {
+            localImages.clear();
+            Array.from(e.target.files || []).forEach(f => localImages.set(f.name.toLowerCase(), URL.createObjectURL(f)));
+            showStatus(t().folderLoaded(localImages.size)); render();
+        });
+        els.resetBtn.addEventListener('click', () => { currentIndex = 0; answers = {}; answerPoints = {}; answerSimilarity = {}; answerTimes = {}; answerZ = {}; saveState(); render(); });
+        els.restartBtn.addEventListener('click', openRoundModal);
+        els.frameWrap.addEventListener('click', openLightbox); els.lightbox.addEventListener('click', closeLightbox); els.closeLightboxBtn.addEventListener('click', closeLightbox);
+        els.prevBtn.addEventListener('click', () => { if (currentIndex > 0) { currentIndex--; saveState(); render(); } });
+        els.nextBtn.addEventListener('click', () => { if (currentIndex < roundQuestions.length) { currentIndex++; saveState(); render(); } });
+        els.themeToggleBtn.addEventListener('click', () => applyTheme(currentTheme === 'dark' ? 'light' : 'dark'));
+        els.holidayToggleBtn.addEventListener('click', () => setHolidayMode(!holidayMode));
+        els.langToggleBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const hidden = els.langMenu.classList.toggle('hidden');
+            els.langToggleBtn.setAttribute('aria-expanded', String(!hidden));
+        });
+        els.langMenu.addEventListener('click', (e) => {
+            const btn = e.target.closest('button[data-lang]');
+            if (!btn) return;
+            currentLang = btn.dataset.lang; safeSet(LANG_KEY, currentLang);
+            els.langMenu.classList.add('hidden'); applyLanguageUI(); render();
+        });
+        document.addEventListener('click', (e) => {
+            if (!document.getElementById('langDropdownWrap').contains(e.target)) els.langMenu.classList.add('hidden');
+            if (!document.getElementById('genresDropdownWrap').contains(e.target)) { els.genresPopover.classList.add('hidden'); els.genresToggleBtn.setAttribute('aria-expanded', 'false'); }
+        });
+        window.addEventListener('resize', () => { if (holidayMode) resizeSnow(); });
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') { closeRoundModal(); closeLightbox(); els.genresPopover.classList.add('hidden'); els.genresToggleBtn.setAttribute('aria-expanded', 'false'); return; }
+            if (!els.roundModal.classList.contains('hidden') || !els.lightbox.classList.contains('hidden')) return;
+            if (['1', '2', '3', '4'].includes(e.key)) selectOption(Number(e.key) - 1);
+            else if (e.key === 'ArrowRight' || e.key === 'Enter') { if (currentIndex < roundQuestions.length) { currentIndex++; saveState(); render(); } }
+            else if (e.key === 'ArrowLeft') { if (currentIndex > 0) { currentIndex--; saveState(); render(); } }
+        });
+
+        init();
+    </script>
+</body>
+</html>
