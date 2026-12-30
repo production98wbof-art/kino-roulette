@@ -71,7 +71,7 @@
             margin: 0;
             padding: 0;
             -webkit-font-smoothing: antialiased;
-            transition: background-color 0.2s ease, color 0.2s ease;
+            transition: background-color 0.25s ease, color 0.25s ease;
         }
 
         ::-webkit-scrollbar {
@@ -89,6 +89,10 @@
 
         .movie-card {
             transition: transform 0.15s ease, border-color 0.15s ease, opacity 0.25s ease, box-shadow 0.15s ease, background-color 0.2s ease;
+        }
+        html.is-holiday .movie-card:hover {
+            border-color: rgba(212, 175, 55, 0.55);
+            box-shadow: 0 8px 26px rgba(212, 175, 55, 0.08);
         }
         .movie-card.is-highlighted {
             border-color: #D9381E !important;
@@ -114,6 +118,11 @@
         .hidden-modal .modal-panel {
             transform: translateY(16px) scale(0.98);
             opacity: 0;
+        }
+
+        html.is-holiday #resultModal .modal-panel {
+            border-color: rgba(212, 175, 55, 0.4);
+            box-shadow: 0 0 0 1px rgba(212, 175, 55, 0.15), 0 24px 60px rgba(0, 0, 0, 0.7);
         }
 
         .btn-cta:active {
@@ -165,23 +174,33 @@
             transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1), background-color 0.25s ease, box-shadow 0.25s ease;
         }
         .holiday-switch[aria-pressed="true"] {
-            background: #1b3022;
+            background: #182b1e;
             border-color: #d4af37;
-            box-shadow: 0 0 10px rgba(212, 175, 55, 0.28);
+            box-shadow: 0 0 12px rgba(212, 175, 55, 0.32);
         }
         .holiday-switch[aria-pressed="true"]::after {
             transform: translateX(14px);
-            background: #ffd97d;
-            box-shadow: 0 0 6px rgba(255, 217, 125, 0.9);
+            background: #ffe08a;
+            box-shadow: 0 0 8px rgba(255, 224, 138, 0.9);
         }
 
-        /* Реалистичная гирлянда под хедером */
+        /* Короткий тёплый отклик на границах секций при включении */
+        @keyframes warmPulse {
+            0% { border-color: var(--border); box-shadow: none; }
+            35% { border-color: rgba(212, 175, 55, 0.65); box-shadow: 0 0 24px rgba(212, 175, 55, 0.14); }
+            100% { border-color: var(--border); box-shadow: none; }
+        }
+        .holiday-pulse {
+            animation: warmPulse 1.4s ease-out;
+        }
+
+        /* Реалистичная гирлянда под хедером с мягким свечением на контент */
         #holidayGarland {
             position: absolute;
             left: 0;
             right: 0;
             top: 100%;
-            height: 36px;
+            height: 44px;
             pointer-events: none;
             overflow: visible;
             opacity: 0;
@@ -189,13 +208,26 @@
             transition: opacity 0.6s ease, transform 0.6s ease;
             z-index: 25;
         }
+        #holidayGarland::after {
+            content: '';
+            position: absolute;
+            left: 0;
+            right: 0;
+            top: 0;
+            height: 38px;
+            background: linear-gradient(to bottom, rgba(212, 175, 55, 0.12), rgba(217, 56, 30, 0.04) 45%, transparent);
+            pointer-events: none;
+        }
+        html[data-theme="light"] #holidayGarland::after {
+            background: linear-gradient(to bottom, rgba(180, 130, 30, 0.08), transparent);
+        }
         #holidayGarland.is-active {
             opacity: 1;
             transform: translateY(0);
         }
         @keyframes bulbTwinkle {
-            0%, 100% { opacity: 0.95; filter: brightness(1.05); }
-            50% { opacity: 0.48; filter: brightness(0.72); }
+            0%, 100% { opacity: 0.96; filter: brightness(1.08); }
+            50% { opacity: 0.46; filter: brightness(0.72); }
         }
         .garland-bulb {
             transform-box: fill-box;
@@ -282,11 +314,33 @@
             background: rgba(250, 50, 10, 0.18);
             border-color: #FA320A;
         }
+
+        /* Компактный слайдер громкости праздничного трека */
+        .holiday-range {
+            -webkit-appearance: none;
+            appearance: none;
+            height: 3px;
+            background: var(--border);
+            outline: none;
+            cursor: pointer;
+        }
+        .holiday-range::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 10px;
+            height: 10px;
+            background: #d4af37;
+            border: 1px solid #151515;
+            cursor: pointer;
+        }
     </style>
 </head>
 <body class="min-h-screen flex flex-col justify-between">
 
-    <!-- Фоновый снег (преимущественно по краям экрана) -->
+    <!-- Внешний короткий луп / аудиофайл (положите holiday-loop.mp3 рядом с index.html или выберите файл в панели) -->
+    <audio id="holidayAudio" src="./holiday-loop.mp3" loop preload="none"></audio>
+
+    <!-- Фоновый снег (многослойный, с акцентом по краям экрана и лёгким параллаксом) -->
     <canvas id="snowCanvas" aria-hidden="true"></canvas>
 
     <!-- Верхняя панель -->
@@ -376,6 +430,31 @@
 
     <!-- Основной контент -->
     <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10 space-y-8">
+
+        <!-- Компактная панель внешнего аудиофайла (показывается только в рождественском режиме) -->
+        <section id="holidayAudioBar" class="hidden bg-surface border border-border px-4 py-3 flex flex-wrap items-center justify-between gap-3 transition-colors">
+            <div class="flex items-center gap-3 min-w-0">
+                <button type="button" id="holidayPlayPauseBtn"
+                        class="px-3 py-1.5 bg-bg hover:bg-surfaceHover border border-border text-textPrimary text-[11px] font-bold uppercase tracking-wider transition-colors cursor-pointer shrink-0">
+                    Пауза
+                </button>
+                <div class="min-w-0">
+                    <div id="holidayTrackName" class="text-xs font-semibold text-textPrimary truncate">holiday-loop.mp3</div>
+                    <div id="holidayTrackStatus" class="text-[10px] uppercase tracking-wider text-textSecondary">Внешний луп (CC0 / свой рендер)</div>
+                </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-3">
+                <label class="flex items-center gap-2 text-[10px] uppercase tracking-wider text-textSecondary">
+                    <span id="holidayVolLabel">Громкость</span>
+                    <input type="range" id="holidayVolume" min="0" max="1" step="0.02" value="0.35" class="holiday-range w-24">
+                </label>
+                <label class="px-3 py-1.5 bg-bg hover:bg-surfaceHover border border-border text-textPrimary text-[10px] font-bold uppercase tracking-wider transition-colors cursor-pointer">
+                    <span id="holidayUploadAudioText">Выбрать аудио</span>
+                    <input type="file" id="holidayAudioFile" accept="audio/*" class="hidden">
+                </label>
+            </div>
+        </section>
 
         <!-- Блок интерактивного колеса -->
         <section id="wheelSection" class="bg-surface border border-border p-6 sm:p-8 transition-colors">
@@ -715,11 +794,11 @@
         const LANG_KEY = 'minimal_movie_lang_v7';
         const THEME_KEY = 'minimal_movie_theme_v7';
         const HOLIDAY_KEY = 'minimal_movie_holiday_v1';
+        const HOLIDAY_VOL_KEY = 'minimal_movie_holiday_vol_v1';
         const DEFAULT_POINTER_COLOR = '#D9381E';
         const MIN_SHARE = 5;
         const MAX_SHARE = 80;
 
-        // Локальный каталог фильмов для автоподстановки рейтингов (включая дубли названий)
         const RATINGS_CATALOG = [
             { titles: ['Иваново детство', 'Іванове дитинство', "Ivan's Childhood", 'Ivan’s Childhood'], year: '1962', director: 'Андрей Тарковский', kp: '8.0', kpUrl: 'https://www.kinopoisk.ru/film/42664/', imdb: '8.0', imdbUrl: 'https://www.imdb.com/title/tt0056111/', rt: '95%', rtUrl: 'https://www.rottentomatoes.com/m/ivans_childhood' },
             { titles: ['Страх и вожделение', 'Страх і жадання', 'Fear and Desire'], year: '1953', director: 'Стэнли Кубрик', kp: '6.2', kpUrl: 'https://www.kinopoisk.ru/film/19037/', imdb: '5.4', imdbUrl: 'https://www.imdb.com/title/tt0045758/', rt: '71%', rtUrl: 'https://www.rottentomatoes.com/m/fear_and_desire' },
@@ -816,6 +895,13 @@
                 deleteTitle: 'Удалить',
                 themeTitle: 'Сменить тему',
                 holidayTitle: 'Рождественский режим: музыка, гирлянда и снег',
+                holidayPlay: 'Играть',
+                holidayPause: 'Пауза',
+                holidayVol: 'Громкость',
+                holidayUploadAudio: 'Выбрать аудио',
+                holidayTrackDefaultStatus: 'Положите holiday-loop.mp3 рядом или выберите свой файл',
+                holidayTrackLoadedStatus: 'Локальный луп подключён',
+                holidayTrackMissing: 'Файл holiday-loop.mp3 не найден — выберите свой аудиофайл',
                 confirmDeleteTitle: 'Удалить фильм',
                 confirmDeleteText: (t) => `Удалить «${t}» из вашего списка?`,
                 confirmResetTitle: 'Восстановить 6 фильмов',
@@ -858,7 +944,7 @@
                 ratingsBlockTitle: 'Рейтинги та посилання (можна змінювати вручну)',
                 ratingsFoundOne: 'Рейтинги знайдено та підставлено автоматично.',
                 ratingsFoundMany: 'Знайдено кілька фільмів із такою назвою — оберіть потрібний:',
-                ratingsNotFound: 'У базі не знайдено — введіть рейтинги вручну за бажанням.',
+                ratingsNotFound: 'У базі не найдено — введіть рейтинги вручну за бажанням.',
                 labelYear: 'Рік',
                 labelDuration: 'Хвилини',
                 labelDirector: 'Режисер',
@@ -889,6 +975,13 @@
                 deleteTitle: 'Видалити',
                 themeTitle: 'Змінити тему',
                 holidayTitle: 'Різдвяний режим: музика, гірлянда та сніг',
+                holidayPlay: 'Грати',
+                holidayPause: 'Пауза',
+                holidayVol: 'Гучність',
+                holidayUploadAudio: 'Вибрати аудіо',
+                holidayTrackDefaultStatus: 'Покладіть holiday-loop.mp3 поруч або оберіть свій файл',
+                holidayTrackLoadedStatus: 'Локальний луп підключено',
+                holidayTrackMissing: 'Файл holiday-loop.mp3 не знайдено — оберіть свій аудіофайл',
                 confirmDeleteTitle: 'Видалити фільм',
                 confirmDeleteText: (t) => `Видалити «${t}» із вашого списку?`,
                 confirmResetTitle: 'Відновити 6 фільмів',
@@ -962,6 +1055,13 @@
                 deleteTitle: 'Delete',
                 themeTitle: 'Toggle theme',
                 holidayTitle: 'Holiday mode: music, fairy lights & snow',
+                holidayPlay: 'Play',
+                holidayPause: 'Pause',
+                holidayVol: 'Volume',
+                holidayUploadAudio: 'Choose audio',
+                holidayTrackDefaultStatus: 'Place holiday-loop.mp3 next to this file or choose a track',
+                holidayTrackLoadedStatus: 'Local audio loop connected',
+                holidayTrackMissing: 'holiday-loop.mp3 not found — choose a local audio file',
                 confirmDeleteTitle: 'Delete film',
                 confirmDeleteText: (t) => `Delete “${t}” from your list?`,
                 confirmResetTitle: 'Restore 6 films',
@@ -1088,8 +1188,17 @@
         let wheelAnimFrame = null;
         let confirmCallback = null;
         let ratingLookupTimer = null;
+        let holidayObjectUrl = null;
+        let hasCustomAudioFile = false;
 
         // DOM
+        const holidayAudio = document.getElementById('holidayAudio');
+        const holidayAudioBar = document.getElementById('holidayAudioBar');
+        const holidayPlayPauseBtn = document.getElementById('holidayPlayPauseBtn');
+        const holidayTrackName = document.getElementById('holidayTrackName');
+        const holidayTrackStatus = document.getElementById('holidayTrackStatus');
+        const holidayVolume = document.getElementById('holidayVolume');
+        const holidayAudioFile = document.getElementById('holidayAudioFile');
         const holidayToggleBtn = document.getElementById('holidayToggleBtn');
         const holidayGarland = document.getElementById('holidayGarland');
         const snowCanvas = document.getElementById('snowCanvas');
@@ -1313,9 +1422,10 @@
         /* ==================== РОЖДЕСТВЕНСКИЙ РЕЖИМ ==================== */
         function buildGarlandSVG() {
             const width = 1440;
-            const swags = 9;
+            const swags = 8;
             const segW = width / swags;
-            const colors = ['#ffd97d', '#ff6b57', '#fff2cc', '#52b788', '#ffb703'];
+            // Благородная палитра: шампань, золото, янтарь, рубин (#D9381E), приглушённая хвоя
+            const colors = ['#ffe8b3', '#d4af37', '#D9381E', '#f6c453', '#3f7d58'];
             let wirePath = '';
             let bulbs = '';
             let bulbIdx = 0;
@@ -1323,8 +1433,8 @@
             for (let s = 0; s < swags; s++) {
                 const x0 = s * segW;
                 const x1 = x0 + segW;
-                const cx = (x0 + x1) / 2;
-                const sag = 20 + (s % 2) * 5;
+                const cx = (x0 + x1) / 2 + (s % 2 === 0 ? -8 : 10);
+                const sag = 20 + (s % 3) * 5;
                 wirePath += `M ${x0} 1 Q ${cx} ${sag} ${x1} 1 `;
 
                 for (let k = 1; k <= 3; k++) {
@@ -1332,14 +1442,14 @@
                     const bx = (1 - u) * (1 - u) * x0 + 2 * (1 - u) * u * cx + u * u * x1;
                     const by = (1 - u) * (1 - u) * 1 + 2 * (1 - u) * u * sag + u * u * 1;
                     const col = colors[bulbIdx % colors.length];
-                    const dur = (2.8 + (bulbIdx % 5) * 0.7).toFixed(2);
-                    const delay = ((bulbIdx % 7) * 0.45).toFixed(2);
+                    const dur = (3.1 + (bulbIdx % 5) * 0.75).toFixed(2);
+                    const delay = ((bulbIdx % 7) * 0.5).toFixed(2);
                     bulbs += `
                         <g class="garland-bulb" style="animation-duration:${dur}s; animation-delay:${delay}s;">
-                            <circle cx="${bx.toFixed(1)}" cy="${(by + 7).toFixed(1)}" r="8" fill="url(#glow_${bulbIdx % colors.length})" opacity="0.55"/>
-                            <rect x="${(bx - 1.5).toFixed(1)}" y="${(by - 0.5).toFixed(1)}" width="3" height="3.5" fill="#1b261e"/>
-                            <ellipse cx="${bx.toFixed(1)}" cy="${(by + 6.5).toFixed(1)}" rx="3.1" ry="4.6" fill="${col}"/>
-                            <ellipse cx="${(bx - 0.9).toFixed(1)}" cy="${(by + 5).toFixed(1)}" rx="1" ry="1.8" fill="#FFFFFF" opacity="0.65"/>
+                            <circle cx="${bx.toFixed(1)}" cy="${(by + 7.5).toFixed(1)}" r="10" fill="url(#glow_${bulbIdx % colors.length})" opacity="0.5"/>
+                            <rect x="${(bx - 1.6).toFixed(1)}" y="${(by - 0.5).toFixed(1)}" width="3.2" height="3.8" fill="#18231b"/>
+                            <ellipse cx="${bx.toFixed(1)}" cy="${(by + 7).toFixed(1)}" rx="3" ry="4.8" fill="${col}"/>
+                            <ellipse cx="${(bx - 0.85).toFixed(1)}" cy="${(by + 5.2).toFixed(1)}" rx="0.95" ry="1.8" fill="#FFFFFF" opacity="0.68"/>
                         </g>
                     `;
                     bulbIdx++;
@@ -1348,101 +1458,78 @@
 
             const defs = colors.map((c, i) => `
                 <radialGradient id="glow_${i}">
-                    <stop offset="0%" stop-color="${c}" stop-opacity="0.9"/>
+                    <stop offset="0%" stop-color="${c}" stop-opacity="0.92"/>
                     <stop offset="100%" stop-color="${c}" stop-opacity="0"/>
                 </radialGradient>
             `).join('');
 
             holidayGarland.innerHTML = `
-                <svg viewBox="0 0 ${width} 36" preserveAspectRatio="none" class="w-full h-9 block overflow-visible">
+                <svg viewBox="0 0 ${width} 44" preserveAspectRatio="none" class="w-full h-11 block overflow-visible">
                     <defs>${defs}</defs>
-                    <path d="${wirePath}" fill="none" stroke="#1f2e22" stroke-width="1.6"/>
+                    <path d="${wirePath}" fill="none" stroke="#1d2b20" stroke-width="1.7"/>
                     ${bulbs}
                 </svg>
             `;
         }
 
-        // Спокойная рождественская музыка (Web Audio API, челеста / шкатулка)
-        let audioCtx = null;
-        let musicGain = null;
-        let musicTimer = null;
-        let musicStep = 0;
-
-        // Нежная фраза в духе "Один дома"
-        const MELODY_HZ = [
-            659.25, 0, 587.33, 659.25, 523.25, 0, 493.88, 523.25,
-            587.33, 0, 440.00, 587.33, 493.88, 0, 0, 0,
-            659.25, 0, 587.33, 659.25, 783.99, 0, 659.25, 587.33,
-            523.25, 0, 493.88, 440.00, 392.00, 0, 0, 0
-        ];
-
-        function playCelestaNote(freq, when) {
-            if (!audioCtx || !musicGain || freq <= 0) return;
-            const osc = audioCtx.createOscillator();
-            const overtone = audioCtx.createOscillator();
-            const env = audioCtx.createGain();
-            const overEnv = audioCtx.createGain();
-
-            osc.type = 'sine';
-            osc.frequency.setValueAtTime(freq, when);
-            overtone.type = 'triangle';
-            overtone.frequency.setValueAtTime(freq * 2, when);
-
-            env.gain.setValueAtTime(0.0001, when);
-            env.gain.linearRampToValueAtTime(0.85, when + 0.015);
-            env.gain.exponentialRampToValueAtTime(0.0001, when + 1.85);
-
-            overEnv.gain.setValueAtTime(0.0001, when);
-            overEnv.gain.linearRampToValueAtTime(0.18, when + 0.01);
-            overEnv.gain.exponentialRampToValueAtTime(0.0001, when + 0.7);
-
-            osc.connect(env);
-            overtone.connect(overEnv);
-            env.connect(musicGain);
-            overEnv.connect(musicGain);
-
-            osc.start(when);
-            overtone.start(when);
-            osc.stop(when + 1.9);
-            overtone.stop(when + 0.75);
-        }
-
-        function startHolidayMusic() {
-            try {
-                if (!audioCtx) {
-                    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-                    if (!AudioContextClass) return;
-                    audioCtx = new AudioContextClass();
-                    musicGain = audioCtx.createGain();
-                    musicGain.gain.value = 0.04;
-                    musicGain.connect(audioCtx.destination);
-                }
-                if (audioCtx.state === 'suspended') {
-                    audioCtx.resume().catch(() => {});
-                }
-                if (musicTimer) return;
-                musicTimer = setInterval(() => {
-                    if (!holidayMode || !audioCtx || audioCtx.state !== 'running') return;
-                    const freq = MELODY_HZ[musicStep % MELODY_HZ.length];
-                    playCelestaNote(freq, audioCtx.currentTime);
-                    musicStep++;
-                }, 460);
-            } catch (e) {
-                // Игнорируем ограничения автовоспроизведения
+        function updateHolidayAudioUI() {
+            holidayPlayPauseBtn.textContent = holidayAudio.paused ? t('holidayPlay') : t('holidayPause');
+            if (!hasCustomAudioFile) {
+                holidayTrackStatus.textContent = t('holidayTrackDefaultStatus');
+            } else {
+                holidayTrackStatus.textContent = t('holidayTrackLoadedStatus');
             }
         }
 
-        function stopHolidayMusic() {
-            if (musicTimer) {
-                clearInterval(musicTimer);
-                musicTimer = null;
-            }
-            if (audioCtx && audioCtx.state === 'running') {
-                audioCtx.suspend().catch(() => {});
-            }
+        function playHolidayAudio() {
+            holidayAudio.play().then(() => {
+                updateHolidayAudioUI();
+            }).catch(() => {
+                updateHolidayAudioUI();
+            });
         }
 
-        // Фоновый снег с акцентом на левый и правый края экрана
+        function stopHolidayAudio() {
+            holidayAudio.pause();
+            updateHolidayAudioUI();
+        }
+
+        holidayAudio.addEventListener('error', () => {
+            if (!hasCustomAudioFile && holidayMode) {
+                holidayTrackStatus.textContent = t('holidayTrackMissing');
+                holidayPlayPauseBtn.textContent = t('holidayPlay');
+            }
+        });
+
+        holidayPlayPauseBtn.addEventListener('click', () => {
+            if (holidayAudio.paused) {
+                playHolidayAudio();
+            } else {
+                stopHolidayAudio();
+            }
+        });
+
+        holidayVolume.addEventListener('input', () => {
+            const v = Number(holidayVolume.value);
+            holidayAudio.volume = v;
+            safeSetStorage(HOLIDAY_VOL_KEY, String(v));
+        });
+
+        holidayAudioFile.addEventListener('change', (e) => {
+            const file = e.target.files && e.target.files[0];
+            if (!file) return;
+            if (holidayObjectUrl) URL.revokeObjectURL(holidayObjectUrl);
+            holidayObjectUrl = URL.createObjectURL(file);
+            hasCustomAudioFile = true;
+            holidayAudio.src = holidayObjectUrl;
+            holidayTrackName.textContent = file.name;
+            holidayTrackStatus.textContent = t('holidayTrackLoadedStatus');
+            if (holidayMode) {
+                playHolidayAudio();
+            }
+        });
+
+        // Многослойный снег с акцентом по краям экрана и параллаксом от скролла
         let snowCtx = null;
         let snowFlakes = [];
         let snowAnimId = null;
@@ -1462,15 +1549,22 @@
         function initSnowFlakes() {
             const w = snowCanvas.width || window.innerWidth;
             const h = snowCanvas.height || window.innerHeight;
-            snowFlakes = Array.from({ length: 58 }, () => ({
-                x: spawnFlakeX(w),
-                y: Math.random() * h,
-                r: 1 + Math.random() * 2.4,
-                vy: 0.35 + Math.random() * 0.75,
-                vx: (Math.random() - 0.5) * 0.25,
-                phase: Math.random() * Math.PI * 2,
-                alpha: 0.3 + Math.random() * 0.5
-            }));
+            snowFlakes = Array.from({ length: 72 }, () => {
+                const layer = Math.random() < 0.45 ? 0 : (Math.random() < 0.8 ? 1 : 2); // 0=дальний, 1=средний, 2=ближний
+                const r = layer === 0 ? 0.9 + Math.random() * 0.9 : layer === 1 ? 1.6 + Math.random() * 1.1 : 2.6 + Math.random() * 1.4;
+                const vy = layer === 0 ? 0.22 + Math.random() * 0.25 : layer === 1 ? 0.42 + Math.random() * 0.35 : 0.7 + Math.random() * 0.5;
+                const alpha = layer === 0 ? 0.18 + Math.random() * 0.16 : layer === 1 ? 0.32 + Math.random() * 0.22 : 0.48 + Math.random() * 0.26;
+                return {
+                    x: spawnFlakeX(w),
+                    y: Math.random() * h,
+                    r,
+                    vy,
+                    vx: (Math.random() - 0.5) * (layer === 2 ? 0.35 : 0.2),
+                    phase: Math.random() * Math.PI * 2,
+                    alpha,
+                    layer
+                };
+            });
         }
 
         function animateSnow() {
@@ -1484,32 +1578,43 @@
             snowCtx.clearRect(0, 0, w, h);
 
             const isLight = currentTheme === 'light';
+            const scrollOffset = window.scrollY || 0;
+
             snowFlakes.forEach(f => {
-                f.phase += 0.012;
+                f.phase += 0.011;
                 f.y += f.vy;
-                f.x += f.vx + Math.sin(f.phase) * 0.22;
-                if (f.y > h + 6) {
-                    f.y = -6;
+                f.x += f.vx + Math.sin(f.phase) * (f.layer === 2 ? 0.32 : 0.18);
+                if (f.y > h + 8) {
+                    f.y = -8;
                     f.x = spawnFlakeX(w);
                 }
-                if (f.x < -8) f.x = w + 6;
-                if (f.x > w + 8) f.x = -6;
+                if (f.x < -10) f.x = w + 8;
+                if (f.x > w + 10) f.x = -8;
 
+                const parallaxY = ((f.y - scrollOffset * (0.04 + f.layer * 0.03)) % h + h) % h;
                 snowCtx.beginPath();
-                snowCtx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+                snowCtx.arc(f.x, parallaxY, f.r, 0, Math.PI * 2);
                 snowCtx.fillStyle = isLight
-                    ? `rgba(120, 145, 175, ${(f.alpha * 0.65).toFixed(2)})`
-                    : `rgba(245, 248, 255, ${f.alpha.toFixed(2)})`;
+                    ? `rgba(115, 140, 170, ${(f.alpha * 0.65).toFixed(2)})`
+                    : `rgba(248, 244, 235, ${f.alpha.toFixed(2)})`;
                 snowCtx.fill();
             });
 
             snowAnimId = requestAnimationFrame(animateSnow);
         }
 
+        function pulseWheelSection() {
+            wheelSection.classList.remove('holiday-pulse');
+            void wheelSection.offsetWidth;
+            wheelSection.classList.add('holiday-pulse');
+        }
+
         function setHolidayMode(enabled, userGesture = false) {
             holidayMode = Boolean(enabled);
+            document.documentElement.classList.toggle('is-holiday', holidayMode);
             holidayToggleBtn.setAttribute('aria-pressed', String(holidayMode));
             holidayGarland.classList.toggle('is-active', holidayMode);
+            holidayAudioBar.classList.toggle('hidden', !holidayMode);
             snowCanvas.classList.toggle('is-active', holidayMode);
             safeSetStorage(HOLIDAY_KEY, holidayMode ? '1' : '0');
 
@@ -1518,27 +1623,26 @@
                 resizeSnowCanvas();
                 if (!snowFlakes.length) initSnowFlakes();
                 if (!snowAnimId) animateSnow();
-                if (userGesture) startHolidayMusic();
+                if (userGesture) {
+                    pulseWheelSection();
+                    playHolidayAudio();
+                } else {
+                    updateHolidayAudioUI();
+                }
             } else {
-                stopHolidayMusic();
+                stopHolidayAudio();
                 if (snowAnimId) {
                     cancelAnimationFrame(snowAnimId);
                     snowAnimId = null;
                 }
                 if (snowCtx) snowCtx.clearRect(0, 0, snowCanvas.width, snowCanvas.height);
             }
+            drawAllWheels();
         }
 
         window.addEventListener('resize', () => {
             if (holidayMode) resizeSnowCanvas();
         });
-
-        // Восстановление звука при первом клике, если праздничный режим был сохранён включённым
-        document.addEventListener('pointerdown', () => {
-            if (holidayMode && (!audioCtx || audioCtx.state === 'suspended')) {
-                startHolidayMusic();
-            }
-        }, { once: true });
 
         /* ==================== ОСНОВНАЯ ЛОГИКА ==================== */
         function applyTheme(theme) {
@@ -1642,6 +1746,10 @@
             toggleWheelBtn.textContent = t('wheelBtn');
             themeToggleBtn.title = t('themeTitle');
             holidayToggleBtn.title = t('holidayTitle');
+            document.getElementById('holidayVolLabel').textContent = t('holidayVol');
+            document.getElementById('holidayUploadAudioText').textContent = t('holidayUploadAudio');
+            updateHolidayAudioUI();
+
             document.getElementById('openAddModalBtn').textContent = t('addBtn');
             if (!isSpinning) {
                 pickMovieBtn.textContent = t('pickMovieBtn');
@@ -1727,6 +1835,11 @@
 
             const savedLang = safeGetStorage(LANG_KEY);
             if (savedLang && I18N[savedLang]) currentLang = savedLang;
+
+            const savedVol = Number(safeGetStorage(HOLIDAY_VOL_KEY));
+            const initialVol = Number.isFinite(savedVol) && savedVol >= 0 && savedVol <= 1 ? savedVol : 0.35;
+            holidayAudio.volume = initialVol;
+            holidayVolume.value = String(initialVol);
 
             try {
                 const rawMovies = safeGetStorage(STORAGE_KEY);
@@ -2080,18 +2193,38 @@
                 ctx.restore();
             });
 
+            // Внешний обод
             ctx.beginPath();
             ctx.arc(cx, cy, radius, 0, Math.PI * 2);
             ctx.lineWidth = 5 * scale;
-            ctx.strokeStyle = currentTheme === 'light' ? '#222222' : '#0f0f0f';
+            ctx.strokeStyle = holidayMode
+                ? (currentTheme === 'light' ? '#5c4b1c' : '#2e2612')
+                : (currentTheme === 'light' ? '#222222' : '#0f0f0f');
             ctx.stroke();
+
+            // Микро-насечки в стиле часового обода в рождественском режиме
+            if (holidayMode) {
+                const ticks = 36;
+                for (let i = 0; i < ticks; i++) {
+                    const ang = currentRotation + (i / ticks) * Math.PI * 2;
+                    const isMajor = i % 3 === 0;
+                    const r1 = radius - (isMajor ? 6 : 3.5) * scale;
+                    const r2 = radius + 0.5 * scale;
+                    ctx.beginPath();
+                    ctx.moveTo(cx + Math.cos(ang) * r1, cy + Math.sin(ang) * r1);
+                    ctx.lineTo(cx + Math.cos(ang) * r2, cy + Math.sin(ang) * r2);
+                    ctx.lineWidth = (isMajor ? 1.8 : 1) * scale;
+                    ctx.strokeStyle = isMajor ? 'rgba(212, 175, 55, 0.85)' : 'rgba(212, 175, 55, 0.35)';
+                    ctx.stroke();
+                }
+            }
 
             ctx.beginPath();
             ctx.arc(cx, cy, hubRadius, 0, Math.PI * 2);
             ctx.fillStyle = '#151515';
             ctx.fill();
             ctx.lineWidth = 3 * scale;
-            ctx.strokeStyle = pointerColor;
+            ctx.strokeStyle = holidayMode ? '#d4af37' : pointerColor;
             ctx.stroke();
 
             ctx.beginPath();
